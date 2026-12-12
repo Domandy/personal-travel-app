@@ -15,7 +15,7 @@ describe("maps proxy", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     const res = await mapRoutes.request("/places?q=cefalu", {}, env);
-    expect(await res.json()).toEqual([{ name: "Cefalù", label: "Cefalù, Sicily, Italy", lat: 38.04, lng: 14.03 }]);
+    expect(await res.json()).toEqual([{ name: "Cefalù", label: "Cefalù, Sicily, Italy", lat: 38.04, lng: 14.03, town: null }]);
     expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain("https://api.heigit.org/pelias/v1/autocomplete?api_key=test-key&text=cefalu");
   });
 
@@ -55,7 +55,7 @@ describe("maps proxy", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     const res = await mapRoutes.request("/place/ChIJabc123xyz?session=abcdef12-3456", {}, google);
-    expect(await res.json()).toEqual({ label: "76 Jervois St, Deakin ACT 2600", name: "76 Jervois St", lat: -35.31, lng: 149.09 });
+    expect(await res.json()).toEqual({ label: "76 Jervois St, Deakin ACT 2600", name: "76 Jervois St", lat: -35.31, lng: 149.09, town: null });
     expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toBe("https://places.googleapis.com/v1/places/ChIJabc123xyz?sessionToken=abcdef12-3456");
   });
 

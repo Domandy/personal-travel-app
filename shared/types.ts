@@ -228,6 +228,7 @@ export interface PlaceResult {
   name: string;
   lat: number;
   lng: number;
+  town?: string | null;
 }
 
 /** A search suggestion. Google suggestions carry an id and need a lookup for coordinates. */
@@ -237,6 +238,7 @@ export interface PlaceSuggestion {
   name: string;
   lat?: number;
   lng?: number;
+  town?: string | null;
 }
 
 export interface RouteResult {

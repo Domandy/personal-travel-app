@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { AppEnv } from "../env";
+import { townFromComponents } from "../../shared/places";
 import type { ChargerResult, PlaceResult, PlaceSuggestion, RouteResult } from "../../shared/types";
 
 /*
@@ -109,13 +110,14 @@ export const mapRoutes = new Hono<AppEnv>()
     } as RequestInit);
     if (!res.ok) await fail("place search", res, "Place search isn't responding");
     const data = (await res.json()) as {
-      features?: { geometry: { coordinates: [number, number] }; properties: { label?: string; name?: string } }[];
+      features?: { geometry: { coordinates: [number, number] }; properties: { label?: string; name?: string; locality?: string; localadmin?: string } }[];
     };
     const places: PlaceSuggestion[] = (data.features ?? []).map((f) => ({
       label: f.properties.label ?? f.properties.name ?? "",
       name: f.properties.name ?? f.properties.label ?? "",
       lng: f.geometry.coordinates[0],
       lat: f.geometry.coordinates[1],
+      town: f.properties.locality ?? f.properties.localadmin ?? null,
     }));
     return c.json(places);
   })
@@ -172,17 +174,23 @@ export const mapRoutes = new Hono<AppEnv>()
     if (!/^[\w-]{10,300}$/.test(id)) throw new HTTPException(400, { message: "Unknown place" });
     const token = session(c.req.query("session"));
     const res = await fetch(`${GOOGLE_PLACES}/places/${id}${token ? `?sessionToken=${token}` : ""}`, {
-      headers: { "X-Goog-Api-Key": p.key, "X-Goog-FieldMask": "location,formattedAddress,displayName" },
+      headers: { "X-Goog-Api-Key": p.key, "X-Goog-FieldMask": "location,formattedAddress,displayName,addressComponents" },
     });
     if (res.status === 404 || res.status === 400) throw new HTTPException(404, { message: "Couldn't find that place" });
     if (!res.ok) await fail("place lookup", res, "Place search isn't responding");
-    const d = (await res.json()) as { location?: { latitude: number; longitude: number }; formattedAddress?: string; displayName?: { text?: string } };
+    const d = (await res.json()) as {
+      location?: { latitude: number; longitude: number };
+      formattedAddress?: string;
+      displayName?: { text?: string };
+      addressComponents?: { longText?: string; types?: string[] }[];
+    };
     if (!d.location) throw new HTTPException(404, { message: "Couldn't find that place" });
     const out: PlaceResult = {
       label: d.formattedAddress ?? d.displayName?.text ?? "",
       name: d.displayName?.text ?? d.formattedAddress ?? "",
       lat: d.location.latitude,
       lng: d.location.longitude,
+      town: townFromComponents(d.addressComponents),
     };
     return c.json(out);
   })

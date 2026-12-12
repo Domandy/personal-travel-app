@@ -7,6 +7,7 @@ import { TRAVEL_MODES, type TravelDetails, type TravelMode } from "../../../shar
 import { fromMinor, minorUnits } from "../../../shared/money";
 import { CostsEditor, type CostRow } from "../../components/CostsEditor";
 import type { PlaceValue } from "../../components/PlaceInput";
+import { townOf } from "../../../shared/places";
 import { ModePicker, TravelDetailsFields } from "../../components/TravelFields";
 import { todayIso } from "../../lib/dates";
 import { ErrorState, Field, FormError, Loading } from "../../components/ui";
@@ -78,7 +79,8 @@ function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: Itinerary
     e.preventDefault();
     const filled = costs.filter((c) => c.amount !== "");
     if (filled.length) localStorage.setItem("lastCurrency", filled[filled.length - 1].currency);
-    const autoTitle = isTravel && !title.trim() ? [TRAVEL_MODES[mode].label, [shortPlace(from.text), shortPlace(to.text)].filter(Boolean).join(" → ")].filter(Boolean).join(" ") : title;
+    const route = [townOf(from.text, from.town), townOf(to.text, to.town)].filter(Boolean).join(" to ");
+    const autoTitle = isTravel && !title.trim() ? route || TRAVEL_MODES[mode].label : title;
     save.mutate({
       type,
       title: autoTitle,
@@ -202,6 +204,3 @@ function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: Itinerary
     </div>
   );
 }
-
-/** "Cefalù, Sicily, Italy" -> "Cefalù" for auto titles. */
-const shortPlace = (s: string) => s.split(",")[0].trim();
