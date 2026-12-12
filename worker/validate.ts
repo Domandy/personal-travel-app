@@ -1,5 +1,9 @@
 import { HTTPException } from "hono/http-exception";
 import { isTripColor } from "../shared/palette";
+import { isScene } from "../shared/scenes";
+import { cleanDetails, isTravelMode, type TravelMode } from "../shared/travel";
+import { isCurrency, toMinor } from "../shared/money";
+import type { ExpenseCategory } from "../shared/types";
 import type { ItineraryInput, Role, TripInput } from "../shared/types";
 
 const bad = (message: string) => new HTTPException(400, { message });
@@ -50,6 +54,10 @@ export function parseTrip(body: unknown, partial: boolean): Partial<TripInput> {
   if ("color" in b) {
     if (!isTripColor(b.color)) throw bad("Unknown colour");
     out.color = b.color;
+  }
+  if ("scene" in b) {
+    if (b.scene !== null && b.scene !== "" && !isScene(b.scene)) throw bad("Unknown scene");
+    out.scene = b.scene ? (b.scene as string) : null;
   }
   return out;
 }
@@ -112,6 +120,22 @@ export function parseItineraryItem(body: unknown, partial: boolean): Partial<Iti
   if ("endTime" in b) out.endTime = optionalTime(b.endTime, "End time");
   if ("endDay" in b) out.endDay = optionalDate(b.endDay, "End day");
   if ("location" in b) out.location = optionalString(b.location, "Location", 300);
+  if ("mode" in b) {
+    if (b.mode != null && b.mode !== "" && !isTravelMode(b.mode)) throw bad("Unknown travel mode");
+    out.mode = (b.mode || null) as TravelMode | null;
+  }
+  if ("fromPlace" in b) out.fromPlace = optionalString(b.fromPlace, "From", 200);
+  if ("toPlace" in b) out.toPlace = optionalString(b.toPlace, "To", 200);
+  for (const [key, lim] of [["fromLat", 90], ["toLat", 90], ["fromLng", 180], ["toLng", 180]] as const) {
+    if (!(key in b)) continue;
+    const v = b[key];
+    if (v === null || v === "" || v === undefined) out[key] = null;
+    else {
+      const n = Number(v);
+      if (!Number.isFinite(n) || Math.abs(n) > lim) throw bad("Invalid coordinates");
+      out[key] = n;
+    }
+  }
   if ("url" in b) out.url = optionalUrl(b.url);
   if ("confirmation" in b) out.confirmation = optionalString(b.confirmation, "Booking reference", 100);
   if ("notes" in b) out.notes = optionalString(b.notes, "Notes", 5000);
@@ -125,4 +149,60 @@ export function checkItemOrder(i: { day: string; startTime: string | null; endDa
   if (endDay === i.day && i.startTime && i.endTime && i.endTime < i.startTime) {
     throw bad("End time is before the start time. For overnight plans, set an end day.");
   }
+}
+
+const PACKING_CATEGORY_KEYS = ["clothes", "toiletries", "tech", "documents", "health", "gear", "other"];
+
+export function parsePackingItem(body: unknown, partial: boolean) {
+  if (!body || typeof body !== "object") throw bad("Expected a JSON object");
+  const b = body as Record<string, unknown>;
+  const out: { name?: string; category?: string; quantity?: number; packed?: boolean } = {};
+  if (!partial || "name" in b) {
+    const name = optionalString(b.name, "Item", 120);
+    if (!name) throw bad("Name the item");
+    out.name = name;
+  }
+  if ("category" in b) {
+    if (typeof b.category !== "string" || !PACKING_CATEGORY_KEYS.includes(b.category)) throw bad("Unknown category");
+    out.category = b.category;
+  }
+  if ("quantity" in b) {
+    const q = Number(b.quantity);
+    if (!Number.isInteger(q) || q < 1 || q > 99) throw bad("Quantity must be between 1 and 99");
+    out.quantity = q;
+  }
+  if ("packed" in b) out.packed = !!b.packed;
+  return out;
+}
+
+/** Validates details against the mode. Only travel plans carry a mode and details. */
+export function resolveTravel(type: string, mode: TravelMode | null | undefined, details: unknown) {
+  if (type !== "travel") return { mode: null, details: null };
+  const m: TravelMode = mode ?? "other";
+  try {
+    return { mode: m, details: cleanDetails(m, details) };
+  } catch (e) {
+    throw bad((e as Error).message);
+  }
+}
+
+const EXPENSE_CATEGORY_KEYS = ["booking", "fuel", "charging", "tolls", "parking", "food", "other"];
+
+/** Validates the full list of costs for a plan. Empty amounts are skipped. */
+export function parseExpenses(raw: unknown) {
+  if (raw == null) return [];
+  if (!Array.isArray(raw)) throw bad("Costs must be a list");
+  if (raw.length > 50) throw bad("That's a lot of costs. Split the plan up?");
+  const out: { category: ExpenseCategory; label: string | null; amountMinor: number; currency: string; paid: boolean }[] = [];
+  for (const e of raw) {
+    if (!e || typeof e !== "object") throw bad("Invalid cost");
+    const x = e as Record<string, unknown>;
+    if (x.amount === "" || x.amount == null) continue;
+    const amount = Number(x.amount);
+    if (!Number.isFinite(amount) || amount < 0 || amount > 10_000_000) throw bad("Costs must be positive amounts");
+    if (!isCurrency(x.currency)) throw bad("Pick a currency for each cost");
+    const category = EXPENSE_CATEGORY_KEYS.includes(x.category as string) ? (x.category as ExpenseCategory) : "other";
+    out.push({ category, label: optionalString(x.label, "Cost label", 80), amountMinor: toMinor(amount, x.currency), currency: x.currency, paid: !!x.paid });
+  }
+  return out;
 }

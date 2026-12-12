@@ -1,8 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router";
-import { ITINERARY_TYPE_META, canEdit, type ItineraryInput, type ItineraryType, type TripWithRole } from "../../../shared/types";
-import { api } from "../../lib/api";
+import { ITINERARY_TYPE_META, canEdit, type ItineraryItem, type ItineraryType, type TripWithRole } from "../../../shared/types";
+import { api, type ItemPayload } from "../../lib/api";
+import { TRAVEL_MODES, type TravelDetails, type TravelMode } from "../../../shared/travel";
+import { fromMinor, minorUnits } from "../../../shared/money";
+import { CostsEditor, type CostRow } from "../../components/CostsEditor";
+import type { PlaceValue } from "../../components/PlaceInput";
+import { townOf } from "../../../shared/places";
+import { ModePicker, TravelDetailsFields } from "../../components/TravelFields";
 import { todayIso } from "../../lib/dates";
 import { ErrorState, Field, FormError, Loading } from "../../components/ui";
 import { useItinerary } from "./itineraryQueries";
@@ -20,7 +26,7 @@ export function ItemEditor() {
   return <ItemForm trip={trip} existing={existing} key={existing?.id ?? "new"} />;
 }
 
-function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: ItineraryInput & { id: string } }) {
+function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: ItineraryItem }) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -38,13 +44,29 @@ function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: Itinerary
   const [confirmation, setConfirmation] = useState(existing?.confirmation ?? "");
   const [notes, setNotes] = useState(existing?.notes ?? "");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [mode, setMode] = useState<TravelMode>(existing?.mode ?? "plane");
+  const [details, setDetails] = useState<TravelDetails>(existing?.details ?? {});
+  const [from, setFrom] = useState<PlaceValue>({ text: existing?.fromPlace ?? "", lat: existing?.fromLat ?? null, lng: existing?.fromLng ?? null });
+  const [to, setTo] = useState<PlaceValue>({ text: existing?.toPlace ?? "", lat: existing?.toLat ?? null, lng: existing?.toLng ?? null });
+  const [costs, setCosts] = useState<CostRow[]>(() =>
+    (existing?.expenses ?? []).map((e) => ({
+      key: e.id,
+      category: e.category,
+      label: e.label ?? "",
+      amount: fromMinor(e.amountMinor, e.currency).toFixed(minorUnits(e.currency)),
+      currency: e.currency,
+      paid: e.paid,
+    })),
+  );
+  const isTravel = type === "travel";
+  const vehiclePowertrain = existing?.vehicle?.id === details.vehicleId ? existing?.vehicle?.powertrain : null;
 
   const done = (d: string) => {
     qc.invalidateQueries({ queryKey: ["itinerary", trip.id] });
     navigate(`/trips/${trip.id}/day/${d}`, { replace: true });
   };
   const save = useMutation({
-    mutationFn: (input: Partial<ItineraryInput>) =>
+    mutationFn: (input: ItemPayload) =>
       existing ? api.updateItem(trip.id, existing.id, input) : api.addItem(trip.id, input),
     onSuccess: (item) => done(item.day),
   });
@@ -55,9 +77,22 @@ function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: Itinerary
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    const filled = costs.filter((c) => c.amount !== "");
+    if (filled.length) localStorage.setItem("lastCurrency", filled[filled.length - 1].currency);
+    const route = [townOf(from.text, from.town), townOf(to.text, to.town)].filter(Boolean).join(" to ");
+    const autoTitle = isTravel && !title.trim() ? route || TRAVEL_MODES[mode].label : title;
     save.mutate({
       type,
-      title,
+      title: autoTitle,
+      mode: isTravel ? mode : null,
+      details: isTravel ? details : null,
+      fromPlace: isTravel ? from.text : "",
+      toPlace: isTravel ? to.text : "",
+      fromLat: isTravel ? from.lat : null,
+      fromLng: isTravel ? from.lng : null,
+      toLat: isTravel ? to.lat : null,
+      toLng: isTravel ? to.lng : null,
+      expenses: filled.map(({ category, label, amount, currency, paid }) => ({ category, label, amount, currency, paid })),
       day,
       startTime,
       endTime,
@@ -86,7 +121,7 @@ function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: Itinerary
                 key={t}
                 onClick={() => setType(t)}
                 aria-pressed={type === t}
-                className={`min-h-10 rounded-full border-[1.5px] px-3.5 text-sm font-medium ${type === t ? "border-ink bg-ink text-card" : "border-ink/25"}`}
+                className={`min-h-10 rounded-full border px-3.5 text-sm font-medium ${type === t ? "border-ink bg-ink text-card" : "border-line"}`}
               >
                 {ITINERARY_TYPE_META[t].label}
               </button>
@@ -95,18 +130,24 @@ function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: Itinerary
         </fieldset>
 
         <Field label="What">
-          <input className="field font-display text-lg" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={type === "travel" ? "Flight to Rome" : "Dinner at Da Enzo"} required maxLength={200} autoFocus={!existing} />
+          <input className="field font-display text-lg" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={isTravel ? "Optional, e.g. Flight to Rome" : "Dinner at Da Enzo"} required={!isTravel} maxLength={200} autoFocus={!existing && !isTravel} />
         </Field>
+        {isTravel && (
+          <>
+            <ModePicker mode={mode} onChange={setMode} />
+            <TravelDetailsFields tripId={trip.id} mode={mode} details={details} setDetails={setDetails} from={from} setFrom={setFrom} to={to} setTo={setTo} />
+          </>
+        )}
 
-        <div className="grid grid-cols-[1.4fr_1fr_1fr] gap-2">
-          <Field label="Day">
-            <input type="date" className="field px-2 font-mono text-sm" value={day} onChange={(e) => setDay(e.target.value)} required />
+        <Field label="Day">
+          <input type="date" className="field font-mono" value={day} onChange={(e) => setDay(e.target.value)} required />
+        </Field>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label={isTravel ? "Depart" : "Start"}>
+            <input type="time" className="field min-w-0 font-mono" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
           </Field>
-          <Field label="Start">
-            <input type="time" className="field px-2 font-mono text-sm" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
-          </Field>
-          <Field label="End">
-            <input type="time" className="field px-2 font-mono text-sm" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
+          <Field label={isTravel ? "Arrive" : "End"}>
+            <input type="time" className="field min-w-0 font-mono" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
           </Field>
         </div>
         {showEndDay ? (
@@ -119,9 +160,11 @@ function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: Itinerary
           </button>
         )}
 
+        {!isTravel && (
         <Field label="Where">
           <input className="field" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Address or place name" maxLength={300} />
         </Field>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <Field label="Booking ref">
             <input className="field font-mono" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} placeholder="ABC123" maxLength={100} />
@@ -130,6 +173,13 @@ function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: Itinerary
             <input className="field" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="booking.com/…" maxLength={2000} />
           </Field>
         </div>
+        <CostsEditor
+          rows={costs}
+          setRows={setCosts}
+          isTravel={isTravel}
+          mode={isTravel ? mode : null}
+          powertrain={(details.powertrain as string) ?? vehiclePowertrain ?? null}
+        />
         <Field label="Notes">
           <textarea className="field min-h-24" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={5000} placeholder="Gate, dress code, who's paying…" />
         </Field>

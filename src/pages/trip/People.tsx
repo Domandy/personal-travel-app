@@ -48,7 +48,7 @@ function InviteForm({ trip }: { trip: TripWithRole }) {
       <fieldset className="space-y-2">
         <legend className="label mb-1">As a</legend>
         {(["participant", "follower", "owner"] as Role[]).map((r) => (
-          <label key={r} className={`flex cursor-pointer items-start gap-3 rounded-lg border-[1.5px] p-3 ${role === r ? "border-ink bg-paper" : "border-ink/20"}`}>
+          <label key={r} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${role === r ? "border-line bg-paper" : "border-line"}`}>
             <input type="radio" name="role" className="mt-1 accent-[var(--color-accent)]" checked={role === r} onChange={() => setRole(r)} />
             <span>
               <span className="font-medium">{ROLE_LABELS[r]}</span>
@@ -60,7 +60,7 @@ function InviteForm({ trip }: { trip: TripWithRole }) {
       <FormError error={invite.error} />
       <button className="btn btn-primary w-full" disabled={invite.isPending}>{invite.isPending ? "Adding…" : "Add to trip"}</button>
       {invited && (
-        <div className="space-y-3 rounded-lg border-[1.5px] border-ok bg-ok/5 p-3 text-sm">
+        <div className="space-y-3 rounded-lg border border-ok bg-ok/5 p-3 text-sm">
           <p>
             <strong>{invited}</strong> can now open this trip. Send them the link so they know it's there. They sign in with that email.
           </p>
@@ -154,7 +154,7 @@ export function People() {
         ) : members.isError ? (
           <ErrorState error={members.error} />
         ) : (
-          <ul className="divide-y-[1.5px] divide-dashed divide-rule">
+          <ul className="divide-y divide-dashed divide-rule">
             {members.data.map((m) => (
               <MemberRow key={m.email} member={m} trip={trip} me={me.data?.email ?? ""} />
             ))}

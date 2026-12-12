@@ -1,3 +1,5 @@
+import type { TravelDetails, TravelMode } from "./travel";
+
 export type Role = "owner" | "participant" | "follower";
 
 export const ROLE_LABELS: Record<Role, string> = {
@@ -26,6 +28,8 @@ export interface Trip {
   endDate: string | null;
   timeZone: string | null;
   color: string;
+  /** Scene override; null means auto-pick from the destination. */
+  scene: string | null;
   notes: string | null;
   archived: boolean;
   createdBy: string;
@@ -46,7 +50,7 @@ export interface Member {
   joinedAt: string | null;
 }
 
-export type TripInput = Pick<Trip, "name" | "destination" | "startDate" | "endDate" | "timeZone" | "color" | "notes">;
+export type TripInput = Pick<Trip, "name" | "destination" | "startDate" | "endDate" | "timeZone" | "color" | "scene" | "notes">;
 
 export const canEdit = (role: Role) => role === "owner" || role === "participant";
 export const canManage = (role: Role) => role === "owner";
@@ -71,18 +75,113 @@ export interface ItineraryItem {
   endDay: string | null;
   endTime: string | null;
   location: string | null;
+  mode: TravelMode | null;
+  fromPlace: string | null;
+  toPlace: string | null;
+  fromLat: number | null;
+  fromLng: number | null;
+  toLat: number | null;
+  toLng: number | null;
+  details: TravelDetails | null;
   url: string | null;
   confirmation: string | null;
   notes: string | null;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+  /** Present when details.vehicleId points at a known vehicle. */
+  vehicle?: VehicleSummary | null;
+  expenses: Expense[];
+}
+
+export type ExpenseCategory = "booking" | "fuel" | "charging" | "tolls" | "parking" | "food" | "other";
+
+export const EXPENSE_CATEGORIES: Record<ExpenseCategory, string> = {
+  booking: "Booking / ticket",
+  fuel: "Fuel",
+  charging: "Charging",
+  tolls: "Tolls",
+  parking: "Parking",
+  food: "Food",
+  other: "Other",
+};
+
+export interface Expense {
+  id: string;
+  itemId: string;
+  category: ExpenseCategory;
+  label: string | null;
+  amountMinor: number;
+  currency: string;
+  paid: boolean;
+  position: number;
+}
+
+/** What the client sends: amounts as decimals. */
+export interface ExpenseInput {
+  category: ExpenseCategory;
+  label?: string | null;
+  amount: number | string;
+  currency: string;
+  paid: boolean;
 }
 
 export type ItineraryInput = Pick<
   ItineraryItem,
-  "type" | "title" | "day" | "startTime" | "endDay" | "endTime" | "location" | "url" | "confirmation" | "notes"
+  | "type"
+  | "title"
+  | "day"
+  | "startTime"
+  | "endDay"
+  | "endTime"
+  | "location"
+  | "mode"
+  | "fromPlace"
+  | "toPlace"
+  | "fromLat"
+  | "fromLng"
+  | "toLat"
+  | "toLng"
+  | "details"
+  | "url"
+  | "confirmation"
+  | "notes"
 >;
+
+export type VehicleKind = "car" | "campervan" | "motorbike" | "bike" | "other";
+
+export const VEHICLE_KINDS: Record<VehicleKind, string> = {
+  car: "Car",
+  campervan: "Campervan",
+  motorbike: "Motorbike",
+  bike: "Bike",
+  other: "Other",
+};
+
+export interface VehicleSummary {
+  id: string;
+  name: string;
+  kind: VehicleKind;
+  powertrain: string | null;
+  ownerEmail: string;
+}
+
+export interface Vehicle extends VehicleSummary {
+  notes: string | null;
+  archived: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VehicleUse {
+  itemId: string;
+  tripId: string;
+  tripName: string;
+  day: string;
+  title: string;
+  mode: TravelMode | null;
+  distanceKm: number | null;
+}
 
 /** Sort order within a day: timed items by time, then untimed items in the order they were added. */
 export function compareItems(a: ItineraryItem, b: ItineraryItem): number {
@@ -91,4 +190,73 @@ export function compareItems(a: ItineraryItem, b: ItineraryItem): number {
   if (a.startTime && !b.startTime) return 1;
   if (!a.startTime && b.startTime) return -1;
   return a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0;
+}
+
+export const PACKING_CATEGORIES = {
+  clothes: "Clothes",
+  toiletries: "Toiletries",
+  tech: "Tech",
+  documents: "Documents & money",
+  health: "Health",
+  gear: "Gear",
+  other: "Other",
+} as const;
+
+export type PackingCategory = keyof typeof PACKING_CATEGORIES;
+
+export interface PackingItem {
+  id: string;
+  listId: string;
+  name: string;
+  category: PackingCategory;
+  quantity: number;
+  packed: boolean;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PackingList {
+  id: string;
+  /** null for the trip's shared list. */
+  ownerEmail: string | null;
+  ownerName: string | null;
+  canEdit: boolean;
+  items: PackingItem[];
+}
+
+export interface PlaceResult {
+  label: string;
+  name: string;
+  lat: number;
+  lng: number;
+  town?: string | null;
+}
+
+/** A search suggestion. Google suggestions carry an id and need a lookup for coordinates. */
+export interface PlaceSuggestion {
+  id?: string;
+  label: string;
+  name: string;
+  lat?: number;
+  lng?: number;
+  town?: string | null;
+}
+
+export interface RouteResult {
+  distanceKm: number;
+  durationMin: number;
+  /** Encoded polyline (precision 5), when asked for. */
+  polyline?: string;
+}
+
+export interface ChargerResult {
+  id: string;
+  name: string;
+  address: string;
+  lat: number;
+  lng: number;
+  /** Fastest connector, kW. */
+  maxKw: number | null;
+  connectors: { type: string; count: number; maxKw: number | null }[];
 }

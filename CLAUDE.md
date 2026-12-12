@@ -7,7 +7,9 @@
   in every trip-scoped route. Followers are read-only. Unknown trip and no membership both return 404.
 - Emails are identities; always lower-case them (`normaliseEmail`). Membership is keyed by email so people can be invited before first sign-in.
 - Dates are `YYYY-MM-DD` strings in the trip's local time. Use helpers in `src/lib/dates.ts`, never `new Date("YYYY-MM-DD")` directly.
-- Design: retro minimalist. Use the tokens and component classes in `src/styles.css` (`card`, `btn`, `field`, `label`,
-  `stamp`, `perforation`). Monospace for data (dates, times, codes), Fraunces for headings. Keep touch targets ≥ 44px and
-  function ahead of decoration.
+- Design: "Sunny Sketchbook", light and playful. Greens, oranges and pale yellow lead, lilac sparingly, charcoal (`ink`)
+  for text and primary actions. Use the tokens and component classes in `src/styles.css` (`card`, `btn`, `field`, `label`,
+  `stamp` = pill badge, `tick`). Figtree everywhere, tabular figures for data. Trip cards show a flat landscape scene
+  (`src/components/TripScene.tsx`) chosen by `pickScene` in `shared/scenes.ts` unless the owner picked one. Keep touch
+  targets ≥ 44px, text contrast ≥ 4.5:1, and function ahead of decoration.
 - Future trip wrap-ups/carousels: plan on `motion` and `embla-carousel-react`, photos in R2.
