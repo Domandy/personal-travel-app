@@ -1,9 +1,14 @@
+import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router";
 import { EXPENSE_CATEGORIES, ITINERARY_TYPE_META, type Expense, type ItineraryItem } from "../../shared/types";
 import { formatDay, formatTime } from "../lib/dates";
 import { POWERTRAIN_LABELS, TRAVEL_MODES, activeFields, routeUrl } from "../../shared/travel";
 import { formatMoney } from "../../shared/money";
 import { TravelIcon } from "./TravelIcon";
+import { useMapsStatus } from "./PlaceInput";
+
+const RouteMap = lazy(() => import("./RouteMap"));
+const ROAD_MODES = ["car", "bike", "walk", "bus"];
 
 const TYPE_COLORS: Record<ItineraryItem["type"], string> = {
   travel: "text-[#2F6F8F]",
@@ -119,6 +124,13 @@ export function ItemRow({ item, to }: { item: ItineraryItem; to: string }) {
 
 /** Full card for the single-day view. */
 export function ItemCard({ item, editTo, onDay }: { item: ItineraryItem; editTo?: string; onDay?: string }) {
+  const [showMap, setShowMap] = useState(false);
+  const status = useMapsStatus();
+  const mappable =
+    !!status?.enabled && !!item.mode && ROAD_MODES.includes(item.mode) &&
+    item.fromLat != null && item.fromLng != null && item.toLat != null && item.toLng != null;
+  const ev = !!status?.chargers && (item.details?.powertrain === "ev" || (!item.details?.powertrain && item.vehicle?.powertrain === "ev"));
+  const routeMode = item.mode === "bike" && item.details?.bikeType === "ebike" ? "ebike" : (item.mode ?? "car");
   const maps = item.location ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.location)}` : null;
   return (
     <article className="card relative p-4">
@@ -142,6 +154,11 @@ export function ItemCard({ item, editTo, onDay }: { item: ItineraryItem; editTo?
             <p className="truncate font-medium" title={item.toPlace ?? ""}>{item.toPlace?.split(",")[0] ?? "—"}</p>
           </div>
         </div>
+      )}
+      {showMap && mappable && (
+        <Suspense fallback={<div className="mt-3 h-56 animate-pulse rounded-lg border border-line bg-paper sm:h-72" />}>
+          <RouteMap from={{ lat: item.fromLat!, lng: item.fromLng! }} to={{ lat: item.toLat!, lng: item.toLng! }} mode={routeMode} ev={ev} />
+        </Suspense>
       )}
       {detailPairs(item).length > 0 && (
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
@@ -173,7 +190,12 @@ export function ItemCard({ item, editTo, onDay }: { item: ItineraryItem; editTo?
               <span className="label">Ref</span> {item.confirmation}
             </span>
           )}
-          {item.mode && item.fromPlace && item.toPlace && ["car", "bike", "walk", "bus"].includes(item.mode) && (
+          {mappable && (
+            <button type="button" onClick={() => setShowMap((v) => !v)} aria-expanded={showMap} className="label min-h-11 underline underline-offset-4">
+              {showMap ? "Hide map" : ev ? "Map & chargers" : "Map"}
+            </button>
+          )}
+          {item.mode && item.fromPlace && item.toPlace && ROAD_MODES.includes(item.mode) && (
             <a href={routeUrl(item.fromPlace, item.toPlace, item.mode, item)} target="_blank" rel="noreferrer" className="label underline underline-offset-4">
               Route ↗
             </a>

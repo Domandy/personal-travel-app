@@ -71,6 +71,60 @@ describe("maps proxy", () => {
     expect(body.origin.location.latLng).toEqual({ latitude: -35.3, longitude: 149.1 });
   });
 
+  it("returns the route polyline when asked", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ routes: [{ distanceMeters: 1000, duration: "60s", polyline: { encodedPolyline: "_p~iF~ps|U" } }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await mapRoutes.request("/route?fromLat=1&fromLng=2&toLat=3&toLng=4&mode=car&polyline=1", {}, google);
+    expect(await res.json()).toEqual({ distanceKm: 1, durationMin: 1, polyline: "_p~iF~ps|U" });
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect((init.headers as Record<string, string>)["X-Goog-FieldMask"]).toContain("routes.polyline.encodedPolyline");
+  });
+
+  it("finds chargers along a route", async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({
+        places: [
+          {
+            id: "ChIJcharger1",
+            displayName: { text: "Tesla Supercharger Gundagai" },
+            formattedAddress: "Gundagai NSW",
+            location: { latitude: -35.06, longitude: 148.1 },
+            evChargeOptions: {
+              connectorAggregation: [
+                { type: "EV_CONNECTOR_TYPE_CCS_COMBO_2", maxChargeRateKw: 250, count: 8 },
+                { type: "EV_CONNECTOR_TYPE_TYPE_2", maxChargeRateKw: 22, count: 2 },
+              ],
+            },
+          },
+        ],
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await mapRoutes.request("/chargers", { method: "POST", body: JSON.stringify({ polyline: "_p~iF~ps|U" }) }, google);
+    expect(await res.json()).toEqual([
+      {
+        id: "ChIJcharger1",
+        name: "Tesla Supercharger Gundagai",
+        address: "Gundagai NSW",
+        lat: -35.06,
+        lng: 148.1,
+        maxKw: 250,
+        connectors: [
+          { type: "CCS2", count: 8, maxKw: 250 },
+          { type: "Type 2", count: 2, maxKw: 22 },
+        ],
+      },
+    ]);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://places.googleapis.com/v1/places:searchText");
+    expect(JSON.parse(String(init.body)).searchAlongRouteParameters.polyline.encodedPolyline).toBe("_p~iF~ps|U");
+  });
+
+  it("refuses charger search without Google", async () => {
+    const res = await mapRoutes.request("/chargers", { method: "POST", body: JSON.stringify({ polyline: "abc" }) }, env);
+    expect(res.status).toBe(501);
+  });
+
   it("says maps aren't set up without a key", async () => {
     const res = await mapRoutes.request("/places?q=rome", {}, {} as never);
     expect(res.status).toBe(503);

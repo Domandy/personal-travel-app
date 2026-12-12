@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { AppEnv } from "../env";
-import type { PlaceResult, PlaceSuggestion, RouteResult } from "../../shared/types";
+import type { ChargerResult, PlaceResult, PlaceSuggestion, RouteResult } from "../../shared/types";
 
 /*
  * Thin proxy so map API keys stay on the server.
@@ -40,7 +40,9 @@ async function fail(what: string, res: Response, message: string): Promise<never
 const session = (s: string | undefined) => (s && /^[\w-]{8,64}$/.test(s) ? s : undefined);
 
 export const mapRoutes = new Hono<AppEnv>()
-  .get("/status", (c) => c.json({ enabled: !!(c.env.GOOGLE_MAPS_API_KEY || c.env.ORS_API_KEY) }))
+  .get("/status", (c) =>
+    c.json({ enabled: !!(c.env.GOOGLE_MAPS_API_KEY || c.env.ORS_API_KEY), chargers: !!c.env.GOOGLE_MAPS_API_KEY }),
+  )
 
   .get("/places", async (c) => {
     const text = (c.req.query("q") ?? "").trim().slice(0, 120);
@@ -127,13 +129,14 @@ export const mapRoutes = new Hono<AppEnv>()
     if (!nums.every(Number.isFinite)) throw new HTTPException(400, { message: "Pick both places from the search first" });
     const [fromLat, fromLng, toLat, toLng] = nums;
     const mode = q.mode ?? "car";
+    const withLine = q.polyline === "1";
     const p = provider(c.env);
     const noRoute = () => new HTTPException(422, { message: "Couldn't find a route between those places" });
 
     if (p.kind === "google") {
       const res = await fetch(GOOGLE_ROUTES, {
         method: "POST",
-        headers: { "content-type": "application/json", "X-Goog-Api-Key": p.key, "X-Goog-FieldMask": "routes.distanceMeters,routes.duration" },
+        headers: { "content-type": "application/json", "X-Goog-Api-Key": p.key, "X-Goog-FieldMask": `routes.distanceMeters,routes.duration${withLine ? ",routes.polyline.encodedPolyline" : ""}` },
         body: JSON.stringify({
           origin: { location: { latLng: { latitude: fromLat, longitude: fromLng } } },
           destination: { location: { latLng: { latitude: toLat, longitude: toLng } } },
@@ -143,11 +146,12 @@ export const mapRoutes = new Hono<AppEnv>()
       });
       if (res.status === 400 || res.status === 404) throw noRoute();
       if (!res.ok) await fail("routing", res, "Routing isn't responding");
-      const data = (await res.json()) as { routes?: { distanceMeters?: number; duration?: string }[] };
+      const data = (await res.json()) as { routes?: { distanceMeters?: number; duration?: string; polyline?: { encodedPolyline?: string } }[] };
       const r = data.routes?.[0];
       if (!r?.distanceMeters) throw noRoute();
       const seconds = parseFloat(r.duration ?? "0") || 0;
       const out: RouteResult = { distanceKm: Math.round(r.distanceMeters / 100) / 10, durationMin: Math.round(seconds / 60) };
+      if (withLine && r.polyline?.encodedPolyline) out.polyline = r.polyline.encodedPolyline;
       return c.json(out);
     }
 
@@ -159,9 +163,80 @@ export const mapRoutes = new Hono<AppEnv>()
     });
     if (res.status === 404 || res.status === 400) throw noRoute();
     if (!res.ok) await fail("routing", res, "Routing isn't responding");
-    const data = (await res.json()) as { routes?: { summary?: { distance?: number; duration?: number } }[] };
+    const data = (await res.json()) as { routes?: { summary?: { distance?: number; duration?: number }; geometry?: string }[] };
     const s = data.routes?.[0]?.summary;
     if (!s?.distance) throw noRoute();
     const out: RouteResult = { distanceKm: Math.round(s.distance / 100) / 10, durationMin: Math.round((s.duration ?? 0) / 60) };
+    // ORS returns the same encoded polyline format (precision 5) by default.
+    if (withLine && typeof data.routes?.[0]?.geometry === "string") out.polyline = data.routes[0].geometry;
+    return c.json(out);
+  })
+
+  // EV chargers along a route (Google only). Uses an Enterprise-tier field, so only call on demand.
+  .post("/chargers", async (c) => {
+    const p = provider(c.env);
+    if (p.kind !== "google") throw new HTTPException(501, { message: "Charger search needs the Google Maps key" });
+    const body = (await c.req.json().catch(() => null)) as { polyline?: unknown } | null;
+    const polyline = typeof body?.polyline === "string" ? body.polyline : "";
+    if (!polyline || polyline.length > 100_000) throw new HTTPException(400, { message: "Work out the route first" });
+    const res = await fetch(`${GOOGLE_PLACES}/places:searchText`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "X-Goog-Api-Key": p.key,
+        "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location,places.evChargeOptions",
+      },
+      body: JSON.stringify({
+        textQuery: "EV charging station",
+        includedType: "electric_vehicle_charging_station",
+        pageSize: 20,
+        searchAlongRouteParameters: { polyline: { encodedPolyline: polyline } },
+      }),
+    });
+    if (!res.ok) await fail("charger search", res, "Charger search isn't responding");
+    type Agg = { type?: string; maxChargeRateKw?: number; count?: number };
+    const data = (await res.json()) as {
+      places?: {
+        id: string;
+        displayName?: { text?: string };
+        formattedAddress?: string;
+        location?: { latitude: number; longitude: number };
+        evChargeOptions?: { connectorAggregation?: Agg[] };
+      }[];
+    };
+    const out: ChargerResult[] = (data.places ?? [])
+      .filter((pl) => pl.location)
+      .map((pl) => {
+        const connectors = (pl.evChargeOptions?.connectorAggregation ?? []).map((a) => ({
+          type: connectorLabel(a.type),
+          count: a.count ?? 0,
+          maxKw: a.maxChargeRateKw ?? null,
+        }));
+        const kws = connectors.map((x) => x.maxKw ?? 0);
+        return {
+          id: pl.id,
+          name: pl.displayName?.text ?? "Charger",
+          address: pl.formattedAddress ?? "",
+          lat: pl.location!.latitude,
+          lng: pl.location!.longitude,
+          maxKw: kws.length ? Math.max(...kws) || null : null,
+          connectors,
+        };
+      });
     return c.json(out);
   });
+
+function connectorLabel(t: string | undefined) {
+  const labels: Record<string, string> = {
+    EV_CONNECTOR_TYPE_CCS_COMBO_2: "CCS2",
+    EV_CONNECTOR_TYPE_CCS_COMBO_1: "CCS1",
+    EV_CONNECTOR_TYPE_CHADEMO: "CHAdeMO",
+    EV_CONNECTOR_TYPE_TYPE_2: "Type 2",
+    EV_CONNECTOR_TYPE_J1772: "Type 1",
+    EV_CONNECTOR_TYPE_TESLA: "Tesla",
+    EV_CONNECTOR_TYPE_NACS: "NACS",
+    EV_CONNECTOR_TYPE_UNSPECIFIED_GB_T: "GB/T",
+    EV_CONNECTOR_TYPE_UNSPECIFIED_WALL_OUTLET: "Wall outlet",
+  };
+  return (t && labels[t]) ?? "Other";
+}

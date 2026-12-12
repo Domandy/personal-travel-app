@@ -242,4 +242,17 @@ export interface PlaceSuggestion {
 export interface RouteResult {
   distanceKm: number;
   durationMin: number;
+  /** Encoded polyline (precision 5), when asked for. */
+  polyline?: string;
+}
+
+export interface ChargerResult {
+  id: string;
+  name: string;
+  address: string;
+  lat: number;
+  lng: number;
+  /** Fastest connector, kW. */
+  maxKw: number | null;
+  connectors: { type: string; count: number; maxKw: number | null }[];
 }

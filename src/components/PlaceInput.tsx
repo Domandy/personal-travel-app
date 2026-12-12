@@ -9,8 +9,8 @@ export interface PlaceValue {
   lng: number | null;
 }
 
-export const useMapsEnabled = () =>
-  useQuery({ queryKey: ["maps-status"], queryFn: api.mapsStatus, staleTime: 10 * 60_000 }).data?.enabled ?? false;
+export const useMapsStatus = () => useQuery({ queryKey: ["maps-status"], queryFn: api.mapsStatus, staleTime: 10 * 60_000 }).data;
+export const useMapsEnabled = () => useMapsStatus()?.enabled ?? false;
 
 /**
  * Text input with place search. Picking a suggestion stores its coordinates;
