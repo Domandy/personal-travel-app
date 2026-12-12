@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { PlaceInput, type PlaceValue } from "./PlaceInput";
 import { Link } from "react-router";
 import { TRAVEL_MODES, TRAVEL_MODE_KEYS, activeFields, type DetailField, type TravelDetails, type TravelMode } from "../../shared/travel";
 import { api } from "../lib/api";
@@ -114,31 +116,61 @@ export function TravelDetailsFields({
   mode,
   details,
   setDetails,
-  fromPlace,
-  setFromPlace,
-  toPlace,
-  setToPlace,
+  from,
+  setFrom,
+  to,
+  setTo,
 }: {
   tripId: string;
   mode: TravelMode;
   details: TravelDetails;
   setDetails: (d: TravelDetails) => void;
-  fromPlace: string;
-  setFromPlace: (v: string) => void;
-  toPlace: string;
-  setToPlace: (v: string) => void;
+  from: PlaceValue;
+  setFrom: (v: PlaceValue) => void;
+  to: PlaceValue;
+  setTo: (v: PlaceValue) => void;
 }) {
   const meta = TRAVEL_MODES[mode];
+  const routable = mode === "car" || mode === "bus" || mode === "bike" || mode === "walk";
+  const routeMode = mode === "bike" && details.bikeType === "ebike" ? "ebike" : mode;
+  const [routeState, setRouteState] = useState<{ status: "idle" | "loading" | "done" | "error"; message?: string }>({ status: "idle" });
+
+  // Work out distance and time once both ends are real places.
+  useEffect(() => {
+    if (!routable || from.lat == null || from.lng == null || to.lat == null || to.lng == null) return;
+    let cancelled = false;
+    setRouteState({ status: "loading" });
+    api
+      .route({ fromLat: from.lat, fromLng: from.lng, toLat: to.lat, toLng: to.lng, mode: routeMode })
+      .then((r) => {
+        if (cancelled) return;
+        const next: TravelDetails = { ...details, distanceKm: r.distanceKm };
+        if (mode === "car" || mode === "bus") next.driveTime = formatDuration(r.durationMin);
+        setDetails(next);
+        setRouteState({ status: "done", message: `${r.distanceKm} km, about ${formatDuration(r.durationMin)}` });
+      })
+      .catch((e: Error) => !cancelled && setRouteState({ status: "error", message: e.message }));
+    return () => {
+      cancelled = true;
+    };
+    // details intentionally left out: only re-route when the ends or mode change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routable, routeMode, from.lat, from.lng, to.lat, to.lng]);
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2">
         <Field label={meta.fromLabel}>
-          <input className="field" value={fromPlace} onChange={(e) => setFromPlace(e.target.value)} placeholder={meta.fromPlaceholder} maxLength={200} />
+          <PlaceInput value={from} onChange={setFrom} placeholder={meta.fromPlaceholder} />
         </Field>
         <Field label={meta.toLabel}>
-          <input className="field" value={toPlace} onChange={(e) => setToPlace(e.target.value)} placeholder={meta.toPlaceholder} maxLength={200} />
+          <PlaceInput value={to} onChange={setTo} placeholder={meta.toPlaceholder} near={from.lat != null && from.lng != null ? { lat: from.lat, lng: from.lng } : null} />
         </Field>
       </div>
+      {routable && routeState.status !== "idle" && (
+        <p className={`-mt-2 font-mono text-xs ${routeState.status === "error" ? "text-danger" : "text-muted"}`}>
+          {routeState.status === "loading" ? "Working out the route…" : routeState.status === "done" ? `Route: ${routeState.message}` : routeState.message}
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-x-2 gap-y-4">
         {activeFields(mode, details).filter((f) => f.kind !== "vehicle").map((f) => (
           <div key={f.key} className={f.half && f.key !== "source" ? "" : "col-span-2"}>
@@ -165,4 +197,10 @@ export function TravelDetailsFields({
       </div>
     </div>
   );
+}
+
+function formatDuration(min: number) {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h ? `${h}h ${m}m` : `${m}m`;
 }

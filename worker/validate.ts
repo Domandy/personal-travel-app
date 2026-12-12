@@ -121,6 +121,16 @@ export function parseItineraryItem(body: unknown, partial: boolean): Partial<Iti
   }
   if ("fromPlace" in b) out.fromPlace = optionalString(b.fromPlace, "From", 200);
   if ("toPlace" in b) out.toPlace = optionalString(b.toPlace, "To", 200);
+  for (const [key, lim] of [["fromLat", 90], ["toLat", 90], ["fromLng", 180], ["toLng", 180]] as const) {
+    if (!(key in b)) continue;
+    const v = b[key];
+    if (v === null || v === "" || v === undefined) out[key] = null;
+    else {
+      const n = Number(v);
+      if (!Number.isFinite(n) || Math.abs(n) > lim) throw bad("Invalid coordinates");
+      out[key] = n;
+    }
+  }
   if ("url" in b) out.url = optionalUrl(b.url);
   if ("confirmation" in b) out.confirmation = optionalString(b.confirmation, "Booking reference", 100);
   if ("notes" in b) out.notes = optionalString(b.notes, "Notes", 5000);

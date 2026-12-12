@@ -8,6 +8,8 @@ export interface Env {
   ACCESS_AUD: string;
   /** Comma-separated emails allowed to create trips (secret). */
   OWNER_EMAILS?: string;
+  /** OpenRouteService key for place search and routing (secret). */
+  ORS_API_KEY?: string;
   /** Local development only: who you are signed in as. */
   DEV_USER_EMAIL?: string;
 }

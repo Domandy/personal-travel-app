@@ -134,12 +134,12 @@ export function ItemCard({ item, editTo, onDay }: { item: ItineraryItem; editTo?
         <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg bg-paper/70 px-3 py-2">
           <div className="min-w-0">
             <p className="label">{TRAVEL_MODES[item.mode].fromLabel}</p>
-            <p className="truncate font-medium">{item.fromPlace ?? "—"}</p>
+            <p className="truncate font-medium" title={item.fromPlace ?? ""}>{item.fromPlace?.split(",")[0] ?? "—"}</p>
           </div>
           <span className="text-muted">→</span>
           <div className="min-w-0 text-right">
             <p className="label">{TRAVEL_MODES[item.mode].toLabel}</p>
-            <p className="truncate font-medium">{item.toPlace ?? "—"}</p>
+            <p className="truncate font-medium" title={item.toPlace ?? ""}>{item.toPlace?.split(",")[0] ?? "—"}</p>
           </div>
         </div>
       )}
@@ -174,7 +174,7 @@ export function ItemCard({ item, editTo, onDay }: { item: ItineraryItem; editTo?
             </span>
           )}
           {item.mode && item.fromPlace && item.toPlace && ["car", "bike", "walk", "bus"].includes(item.mode) && (
-            <a href={routeUrl(item.fromPlace, item.toPlace, item.mode)} target="_blank" rel="noreferrer" className="label underline underline-offset-4">
+            <a href={routeUrl(item.fromPlace, item.toPlace, item.mode, item)} target="_blank" rel="noreferrer" className="label underline underline-offset-4">
               Route ↗
             </a>
           )}

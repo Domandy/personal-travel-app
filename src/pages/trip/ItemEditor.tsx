@@ -6,6 +6,7 @@ import { api, type ItemPayload } from "../../lib/api";
 import { TRAVEL_MODES, type TravelDetails, type TravelMode } from "../../../shared/travel";
 import { fromMinor, minorUnits } from "../../../shared/money";
 import { CostsEditor, type CostRow } from "../../components/CostsEditor";
+import type { PlaceValue } from "../../components/PlaceInput";
 import { ModePicker, TravelDetailsFields } from "../../components/TravelFields";
 import { todayIso } from "../../lib/dates";
 import { ErrorState, Field, FormError, Loading } from "../../components/ui";
@@ -44,8 +45,8 @@ function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: Itinerary
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [mode, setMode] = useState<TravelMode>(existing?.mode ?? "plane");
   const [details, setDetails] = useState<TravelDetails>(existing?.details ?? {});
-  const [fromPlace, setFromPlace] = useState(existing?.fromPlace ?? "");
-  const [toPlace, setToPlace] = useState(existing?.toPlace ?? "");
+  const [from, setFrom] = useState<PlaceValue>({ text: existing?.fromPlace ?? "", lat: existing?.fromLat ?? null, lng: existing?.fromLng ?? null });
+  const [to, setTo] = useState<PlaceValue>({ text: existing?.toPlace ?? "", lat: existing?.toLat ?? null, lng: existing?.toLng ?? null });
   const [costs, setCosts] = useState<CostRow[]>(() =>
     (existing?.expenses ?? []).map((e) => ({
       key: e.id,
@@ -77,14 +78,18 @@ function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: Itinerary
     e.preventDefault();
     const filled = costs.filter((c) => c.amount !== "");
     if (filled.length) localStorage.setItem("lastCurrency", filled[filled.length - 1].currency);
-    const autoTitle = isTravel && !title.trim() ? [TRAVEL_MODES[mode].label, [fromPlace, toPlace].filter(Boolean).join(" → ")].filter(Boolean).join(" ") : title;
+    const autoTitle = isTravel && !title.trim() ? [TRAVEL_MODES[mode].label, [shortPlace(from.text), shortPlace(to.text)].filter(Boolean).join(" → ")].filter(Boolean).join(" ") : title;
     save.mutate({
       type,
       title: autoTitle,
       mode: isTravel ? mode : null,
       details: isTravel ? details : null,
-      fromPlace: isTravel ? fromPlace : "",
-      toPlace: isTravel ? toPlace : "",
+      fromPlace: isTravel ? from.text : "",
+      toPlace: isTravel ? to.text : "",
+      fromLat: isTravel ? from.lat : null,
+      fromLng: isTravel ? from.lng : null,
+      toLat: isTravel ? to.lat : null,
+      toLng: isTravel ? to.lng : null,
       expenses: filled.map(({ category, label, amount, currency, paid }) => ({ category, label, amount, currency, paid })),
       day,
       startTime,
@@ -128,7 +133,7 @@ function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: Itinerary
         {isTravel && (
           <>
             <ModePicker mode={mode} onChange={setMode} />
-            <TravelDetailsFields tripId={trip.id} mode={mode} details={details} setDetails={setDetails} fromPlace={fromPlace} setFromPlace={setFromPlace} toPlace={toPlace} setToPlace={setToPlace} />
+            <TravelDetailsFields tripId={trip.id} mode={mode} details={details} setDetails={setDetails} from={from} setFrom={setFrom} to={to} setTo={setTo} />
           </>
         )}
 
@@ -197,3 +202,6 @@ function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: Itinerary
     </div>
   );
 }
+
+/** "Cefalù, Sicily, Italy" -> "Cefalù" for auto titles. */
+const shortPlace = (s: string) => s.split(",")[0].trim();

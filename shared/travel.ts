@@ -270,7 +270,11 @@ export function cleanDetails(mode: TravelMode, raw: unknown): TravelDetails {
 }
 
 /** A Google Maps directions link between two places. */
-export function routeUrl(from: string, to: string, mode: TravelMode): string {
+export function routeUrl(from: string, to: string, mode: TravelMode, coords?: { fromLat: number | null; fromLng: number | null; toLat: number | null; toLng: number | null }): string {
+  if (coords?.fromLat != null && coords.toLat != null) {
+    from = `${coords.fromLat},${coords.fromLng}`;
+    to = `${coords.toLat},${coords.toLng}`;
+  }
   const travelmode = mode === "bike" ? "bicycling" : mode === "walk" ? "walking" : mode === "train" || mode === "bus" ? "transit" : "driving";
   return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(from)}&destination=${encodeURIComponent(to)}&travelmode=${travelmode}`;
 }

@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, primaryKey, index } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, real, primaryKey, index } from "drizzle-orm/sqlite-core";
 
 const timestamps = {
   createdAt: text("created_at").notNull().$defaultFn(() => new Date().toISOString()),
@@ -73,6 +73,11 @@ export const itineraryItems = sqliteTable(
     mode: text("mode", { enum: ["plane", "train", "car", "bus", "ferry", "bike", "walk", "other"] }),
     fromPlace: text("from_place"),
     toPlace: text("to_place"),
+    /** Coordinates when a place was picked from search. */
+    fromLat: real("from_lat"),
+    fromLng: real("from_lng"),
+    toLat: real("to_lat"),
+    toLng: real("to_lng"),
     /** JSON object of mode-specific details; see shared/travel.ts. */
     details: text("details", { mode: "json" }).$type<Record<string, string | number | boolean>>(),
     url: text("url"),

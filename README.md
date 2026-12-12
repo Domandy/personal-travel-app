@@ -43,4 +43,5 @@ Deploys apply pending migrations before the new code goes live.
   (`personal-travel-app.dom-m-scott.workers.dev`).
 
 The workflow needs a `CLOUDFLARE_API_TOKEN` repository secret with Workers Scripts and D1 edit permissions.
-Each Worker also needs an `OWNER_EMAILS` secret: the comma-separated emails allowed to create trips.
+Each Worker also needs an `OWNER_EMAILS` secret (comma-separated emails allowed to create trips) and, for place search
+and automatic distances, an `ORS_API_KEY` secret from [OpenRouteService](https://openrouteservice.org/dev/#/signup).

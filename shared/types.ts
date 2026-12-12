@@ -76,6 +76,10 @@ export interface ItineraryItem {
   mode: TravelMode | null;
   fromPlace: string | null;
   toPlace: string | null;
+  fromLat: number | null;
+  fromLng: number | null;
+  toLat: number | null;
+  toLng: number | null;
   details: TravelDetails | null;
   url: string | null;
   confirmation: string | null;
@@ -132,6 +136,10 @@ export type ItineraryInput = Pick<
   | "mode"
   | "fromPlace"
   | "toPlace"
+  | "fromLat"
+  | "fromLng"
+  | "toLat"
+  | "toLng"
   | "details"
   | "url"
   | "confirmation"
@@ -213,4 +221,16 @@ export interface PackingList {
   ownerName: string | null;
   canEdit: boolean;
   items: PackingItem[];
+}
+
+export interface PlaceResult {
+  label: string;
+  name: string;
+  lat: number;
+  lng: number;
+}
+
+export interface RouteResult {
+  distanceKm: number;
+  durationMin: number;
 }
