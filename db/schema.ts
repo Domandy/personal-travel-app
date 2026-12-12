@@ -75,10 +75,6 @@ export const itineraryItems = sqliteTable(
     toPlace: text("to_place"),
     /** JSON object of mode-specific details; see shared/travel.ts. */
     details: text("details", { mode: "json" }).$type<Record<string, string | number | boolean>>(),
-    /** Cost in the currency's minor unit (cents). */
-    costMinor: integer("cost_minor"),
-    costCurrency: text("cost_currency"),
-    paid: integer("paid", { mode: "boolean" }).notNull().default(false),
     url: text("url"),
     confirmation: text("confirmation"),
     notes: text("notes"),
@@ -131,10 +127,31 @@ export const vehicles = sqliteTable(
     name: text("name").notNull(),
     kind: text("kind", { enum: ["car", "campervan", "motorbike", "bike", "other"] }).notNull().default("car"),
     powertrain: text("powertrain"),
-    rego: text("rego"),
     notes: text("notes"),
     archived: integer("archived", { mode: "boolean" }).notNull().default(false),
     ...timestamps,
   },
   (t) => [index("vehicles_owner_idx").on(t.ownerEmail)],
+);
+
+export const EXPENSE_CATEGORIES = ["booking", "fuel", "charging", "tolls", "parking", "food", "other"] as const;
+
+/** Costs attached to a plan. A drive can have several fuel or charging stops. */
+export const itemExpenses = sqliteTable(
+  "item_expenses",
+  {
+    id: text("id").primaryKey(),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => itineraryItems.id, { onDelete: "cascade" }),
+    category: text("category", { enum: EXPENSE_CATEGORIES }).notNull().default("booking"),
+    label: text("label"),
+    /** In the currency's minor unit (cents). */
+    amountMinor: integer("amount_minor").notNull(),
+    currency: text("currency").notNull(),
+    paid: integer("paid", { mode: "boolean" }).notNull().default(false),
+    position: integer("position").notNull().default(0),
+    createdAt: text("created_at").notNull().$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [index("item_expenses_item_idx").on(t.itemId)],
 );

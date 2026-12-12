@@ -1,7 +1,7 @@
-import type { Vehicle, VehicleSummary, VehicleUse, PackingItem, PackingList, ItineraryInput, ItineraryItem, Me, Member, Role, TripInput, TripWithRole } from "../../shared/types";
+import type { ExpenseInput, Vehicle, VehicleSummary, VehicleUse, PackingItem, PackingList, ItineraryInput, ItineraryItem, Me, Member, Role, TripInput, TripWithRole } from "../../shared/types";
 
-/** Costs are sent as a decimal amount; the server stores minor units. */
-export type ItemPayload = Partial<Omit<ItineraryInput, "costMinor">> & { cost?: number | string | null };
+/** Costs are sent as decimal amounts; the server stores minor units. */
+export type ItemPayload = Partial<ItineraryInput> & { expenses?: ExpenseInput[] };
 
 export class ApiError extends Error {
   constructor(

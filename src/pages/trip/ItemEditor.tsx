@@ -4,7 +4,8 @@ import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 
 import { ITINERARY_TYPE_META, canEdit, type ItineraryItem, type ItineraryType, type TripWithRole } from "../../../shared/types";
 import { api, type ItemPayload } from "../../lib/api";
 import { TRAVEL_MODES, type TravelDetails, type TravelMode } from "../../../shared/travel";
-import { CURRENCIES, fromMinor } from "../../../shared/money";
+import { fromMinor, minorUnits } from "../../../shared/money";
+import { CostsEditor, type CostRow } from "../../components/CostsEditor";
 import { ModePicker, TravelDetailsFields } from "../../components/TravelFields";
 import { todayIso } from "../../lib/dates";
 import { ErrorState, Field, FormError, Loading } from "../../components/ui";
@@ -45,10 +46,18 @@ function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: Itinerary
   const [details, setDetails] = useState<TravelDetails>(existing?.details ?? {});
   const [fromPlace, setFromPlace] = useState(existing?.fromPlace ?? "");
   const [toPlace, setToPlace] = useState(existing?.toPlace ?? "");
-  const [cost, setCost] = useState(existing?.costMinor != null && existing.costCurrency ? String(fromMinor(existing.costMinor, existing.costCurrency)) : "");
-  const [currency, setCurrency] = useState(existing?.costCurrency ?? localStorage.getItem("lastCurrency") ?? "AUD");
-  const [paid, setPaid] = useState(existing?.paid ?? false);
+  const [costs, setCosts] = useState<CostRow[]>(() =>
+    (existing?.expenses ?? []).map((e) => ({
+      key: e.id,
+      category: e.category,
+      label: e.label ?? "",
+      amount: fromMinor(e.amountMinor, e.currency).toFixed(minorUnits(e.currency)),
+      currency: e.currency,
+      paid: e.paid,
+    })),
+  );
   const isTravel = type === "travel";
+  const vehiclePowertrain = existing?.vehicle?.id === details.vehicleId ? existing?.vehicle?.powertrain : null;
 
   const done = (d: string) => {
     qc.invalidateQueries({ queryKey: ["itinerary", trip.id] });
@@ -66,7 +75,8 @@ function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: Itinerary
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (cost) localStorage.setItem("lastCurrency", currency);
+    const filled = costs.filter((c) => c.amount !== "");
+    if (filled.length) localStorage.setItem("lastCurrency", filled[filled.length - 1].currency);
     const autoTitle = isTravel && !title.trim() ? [TRAVEL_MODES[mode].label, [fromPlace, toPlace].filter(Boolean).join(" → ")].filter(Boolean).join(" ") : title;
     save.mutate({
       type,
@@ -75,9 +85,7 @@ function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: Itinerary
       details: isTravel ? details : null,
       fromPlace: isTravel ? fromPlace : "",
       toPlace: isTravel ? toPlace : "",
-      cost: cost === "" ? null : cost,
-      costCurrency: currency,
-      paid,
+      expenses: filled.map(({ category, label, amount, currency, paid }) => ({ category, label, amount, currency, paid })),
       day,
       startTime,
       endTime,
@@ -158,21 +166,13 @@ function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: Itinerary
             <input className="field" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="booking.com/…" maxLength={2000} />
           </Field>
         </div>
-        <fieldset className="space-y-2 rounded-lg border border-line bg-paper/50 p-3">
-          <legend className="label px-1">Cost</legend>
-          <div className="flex gap-2">
-            <input type="number" inputMode="decimal" min={0} step="any" className="field flex-1 font-mono" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="0.00" aria-label="Cost amount" />
-            <select className="field w-24 font-mono" value={currency} onChange={(e) => setCurrency(e.target.value)} aria-label="Currency">
-              {CURRENCIES.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </div>
-          <label className="flex min-h-10 items-center gap-2 text-sm">
-            <input type="checkbox" className="h-5 w-5 accent-[var(--color-ink)]" checked={paid} onChange={(e) => setPaid(e.target.checked)} />
-            Paid in advance
-          </label>
-        </fieldset>
+        <CostsEditor
+          rows={costs}
+          setRows={setCosts}
+          isTravel={isTravel}
+          mode={isTravel ? mode : null}
+          powertrain={(details.powertrain as string) ?? vehiclePowertrain ?? null}
+        />
         <Field label="Notes">
           <textarea className="field min-h-24" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={5000} placeholder="Gate, dress code, who's paying…" />
         </Field>

@@ -2,6 +2,7 @@ import { HTTPException } from "hono/http-exception";
 import { isTripColor } from "../shared/palette";
 import { cleanDetails, isTravelMode, type TravelMode } from "../shared/travel";
 import { isCurrency, toMinor } from "../shared/money";
+import type { ExpenseCategory } from "../shared/types";
 import type { ItineraryInput, Role, TripInput } from "../shared/types";
 
 const bad = (message: string) => new HTTPException(400, { message });
@@ -120,20 +121,6 @@ export function parseItineraryItem(body: unknown, partial: boolean): Partial<Iti
   }
   if ("fromPlace" in b) out.fromPlace = optionalString(b.fromPlace, "From", 200);
   if ("toPlace" in b) out.toPlace = optionalString(b.toPlace, "To", 200);
-  if ("cost" in b || "costCurrency" in b) {
-    const raw = b.cost;
-    if (raw === null || raw === undefined || raw === "") {
-      out.costMinor = null;
-      out.costCurrency = null;
-    } else {
-      const amount = Number(raw);
-      if (!Number.isFinite(amount) || amount < 0 || amount > 10_000_000) throw bad("Cost must be a positive amount");
-      if (!isCurrency(b.costCurrency)) throw bad("Pick a currency for the cost");
-      out.costCurrency = b.costCurrency;
-      out.costMinor = toMinor(amount, b.costCurrency);
-    }
-  }
-  if ("paid" in b) out.paid = !!b.paid;
   if ("url" in b) out.url = optionalUrl(b.url);
   if ("confirmation" in b) out.confirmation = optionalString(b.confirmation, "Booking reference", 100);
   if ("notes" in b) out.notes = optionalString(b.notes, "Notes", 5000);
@@ -182,4 +169,25 @@ export function resolveTravel(type: string, mode: TravelMode | null | undefined,
   } catch (e) {
     throw bad((e as Error).message);
   }
+}
+
+const EXPENSE_CATEGORY_KEYS = ["booking", "fuel", "charging", "tolls", "parking", "food", "other"];
+
+/** Validates the full list of costs for a plan. Empty amounts are skipped. */
+export function parseExpenses(raw: unknown) {
+  if (raw == null) return [];
+  if (!Array.isArray(raw)) throw bad("Costs must be a list");
+  if (raw.length > 50) throw bad("That's a lot of costs. Split the plan up?");
+  const out: { category: ExpenseCategory; label: string | null; amountMinor: number; currency: string; paid: boolean }[] = [];
+  for (const e of raw) {
+    if (!e || typeof e !== "object") throw bad("Invalid cost");
+    const x = e as Record<string, unknown>;
+    if (x.amount === "" || x.amount == null) continue;
+    const amount = Number(x.amount);
+    if (!Number.isFinite(amount) || amount < 0 || amount > 10_000_000) throw bad("Costs must be positive amounts");
+    if (!isCurrency(x.currency)) throw bad("Pick a currency for each cost");
+    const category = EXPENSE_CATEGORY_KEYS.includes(x.category as string) ? (x.category as ExpenseCategory) : "other";
+    out.push({ category, label: optionalString(x.label, "Cost label", 80), amountMinor: toMinor(amount, x.currency), currency: x.currency, paid: !!x.paid });
+  }
+  return out;
 }

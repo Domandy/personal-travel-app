@@ -14,11 +14,10 @@ function VehicleForm({ initial, onSubmit, pending, error, submitLabel }: { initi
   const [name, setName] = useState(initial?.name ?? "");
   const [kind, setKind] = useState<VehicleKind>(initial?.kind ?? "car");
   const [powertrain, setPowertrain] = useState(initial?.powertrain ?? "");
-  const [rego, setRego] = useState(initial?.rego ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    onSubmit({ name, kind, powertrain: powertrain || null, rego, notes });
+    onSubmit({ name, kind, powertrain: powertrain || null, notes });
   };
   return (
     <form onSubmit={submit} className="space-y-4">
@@ -42,11 +41,6 @@ function VehicleForm({ initial, onSubmit, pending, error, submitLabel }: { initi
           </select>
         </Field>
       </div>
-      {kind !== "bike" && (
-        <Field label="Rego">
-          <input className="field font-mono uppercase" value={rego} onChange={(e) => setRego(e.target.value)} maxLength={20} />
-        </Field>
-      )}
       <Field label="Notes">
         <textarea className="field min-h-20" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} placeholder="Range, roof racks, tow bar…" />
       </Field>
@@ -101,7 +95,7 @@ export function Vehicles() {
                 <span className="min-w-0 flex-1">
                   <span className="block font-display text-xl">{v.name}</span>
                   <span className="block font-mono text-xs text-muted">
-                    {[VEHICLE_KINDS[v.kind], v.powertrain && POWERTRAIN_LABELS[v.powertrain], v.rego].filter(Boolean).join(" · ")}
+                    {[VEHICLE_KINDS[v.kind], v.powertrain && POWERTRAIN_LABELS[v.powertrain]].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 <span className="text-muted">→</span>
@@ -142,7 +136,6 @@ export function VehicleDetail() {
           <div>
             <p className="label">{[VEHICLE_KINDS[v.kind], v.powertrain && POWERTRAIN_LABELS[v.powertrain]].filter(Boolean).join(" · ")}</p>
             <h1 className="font-display text-4xl">{v.name}</h1>
-            {v.rego && <p className="stamp mt-2 text-ink">{v.rego}</p>}
           </div>
           <TravelIcon mode={iconFor(v.kind)} className="h-10 w-10 text-[#2F6F8F]" />
         </div>

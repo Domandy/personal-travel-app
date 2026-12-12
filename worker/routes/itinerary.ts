@@ -1,10 +1,10 @@
 import { Hono } from "hono";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { itineraryItems, tripMembers, vehicles } from "../../db/schema";
+import { itemExpenses, itineraryItems, tripMembers, vehicles } from "../../db/schema";
 import { getDb, type DB } from "../db";
 import { requireRole } from "../access";
-import { checkItemOrder, parseItineraryItem, resolveTravel } from "../validate";
+import { checkItemOrder, parseExpenses, parseItineraryItem, resolveTravel } from "../validate";
 import type { AppEnv } from "../env";
 
 type Item = typeof itineraryItems.$inferSelect;
@@ -22,6 +22,17 @@ async function checkVehicle(db: DB, tripId: string, details: Record<string, unkn
   if (!row) throw new HTTPException(400, { message: "That vehicle isn't available on this trip" });
 }
 
+async function replaceExpenses(db: DB, itemId: string, raw: unknown) {
+  const list = parseExpenses(raw);
+  const del = db.delete(itemExpenses).where(eq(itemExpenses.itemId, itemId));
+  if (!list.length) return void (await del);
+  await db.batch([
+    del,
+    db.insert(itemExpenses).values(list.map((e, i) => ({ id: crypto.randomUUID(), itemId, position: i, ...e }))),
+  ]);
+}
+
+/** Adds vehicle names and costs to plans. */
 async function withVehicles(db: DB, items: Item[]) {
   const ids = [...new Set(items.map((i) => i.details?.vehicleId).filter((v): v is string => typeof v === "string"))];
   const found = ids.length
@@ -32,7 +43,15 @@ async function withVehicles(db: DB, items: Item[]) {
         .all()
     : [];
   const byId = new Map(found.map((v) => [v.id, v]));
-  return items.map((i) => ({ ...i, vehicle: byId.get(i.details?.vehicleId as string) ?? null }));
+  const itemIds = items.map((i) => i.id);
+  const costs = itemIds.length
+    ? await db.select().from(itemExpenses).where(inArray(itemExpenses.itemId, itemIds)).orderBy(asc(itemExpenses.position)).all()
+    : [];
+  return items.map((i) => ({
+    ...i,
+    vehicle: byId.get(i.details?.vehicleId as string) ?? null,
+    expenses: costs.filter((c) => c.itemId === i.id),
+  }));
 }
 
 export const itineraryRoutes = new Hono<AppEnv>()
@@ -64,6 +83,7 @@ export const itineraryRoutes = new Hono<AppEnv>()
       .values({ id: crypto.randomUUID(), tripId, title: input.title!, day: input.day!, ...input, ...travel, createdBy: email })
       .returning()
       .get();
+    if ("expenses" in body) await replaceExpenses(db, item.id, body.expenses);
     return c.json((await withVehicles(db, [item]))[0], 201);
   })
 
@@ -92,6 +112,7 @@ export const itineraryRoutes = new Hono<AppEnv>()
       .where(eq(itineraryItems.id, itemId))
       .returning()
       .get();
+    if ("expenses" in body) await replaceExpenses(db, item.id, body.expenses);
     return c.json((await withVehicles(db, [item]))[0]);
   })
 

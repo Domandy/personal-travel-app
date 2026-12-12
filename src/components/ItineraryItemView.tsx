@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { ITINERARY_TYPE_META, type ItineraryItem } from "../../shared/types";
+import { EXPENSE_CATEGORIES, ITINERARY_TYPE_META, type Expense, type ItineraryItem } from "../../shared/types";
 import { formatDay, formatTime } from "../lib/dates";
 import { POWERTRAIN_LABELS, TRAVEL_MODES, activeFields, routeUrl } from "../../shared/travel";
 import { formatMoney } from "../../shared/money";
@@ -44,8 +44,9 @@ function detailPairs(item: ItineraryItem): [string, string, boolean][] {
   for (const f of activeFields(item.mode, item.details)) {
     const v = item.details[f.key];
     if (v === undefined || v === "") continue;
-    if (f.kind === "vehicle") {
-      if (item.vehicle) pairs.push([f.label, item.vehicle.name, false]);
+    if (f.kind === "vehicle") continue;
+    if (f.key === "source" && v === "own") {
+      pairs.push([f.label, item.vehicle?.name ?? (item.mode === "bike" ? "Our bike" : "Our vehicle"), false]);
       continue;
     }
     const text =
@@ -55,13 +56,39 @@ function detailPairs(item: ItineraryItem): [string, string, boolean][] {
   return pairs;
 }
 
-export function CostStamp({ item }: { item: ItineraryItem }) {
-  if (item.costMinor == null || !item.costCurrency) return null;
+/** Totals per currency, e.g. "€85.50 + A$40.00". */
+export function expenseTotals(expenses: Expense[]) {
+  const by = new Map<string, number>();
+  for (const e of expenses) by.set(e.currency, (by.get(e.currency) ?? 0) + e.amountMinor);
+  return [...by.entries()].map(([cur, minor]) => formatMoney(minor, cur)).join(" + ");
+}
+
+function CostList({ expenses }: { expenses: Expense[] }) {
+  if (!expenses.length) return null;
+  const unpaid = expenses.some((e) => !e.paid);
   return (
-    <span className="inline-flex items-center gap-2 font-mono text-sm">
-      {formatMoney(item.costMinor, item.costCurrency)}
-      <span className={`stamp ${item.paid ? "text-ok" : "text-warn"}`}>{item.paid ? "Paid" : "To pay"}</span>
-    </span>
+    <div className="mt-3 rounded-lg bg-paper/70 px-3 py-2">
+      {expenses.length > 1 && (
+        <ul className="mb-2 space-y-1 border-b border-dashed border-rule pb-2 text-sm">
+          {expenses.map((e) => (
+            <li key={e.id} className="flex items-center justify-between gap-3">
+              <span className="min-w-0 truncate">
+                {e.label || EXPENSE_CATEGORIES[e.category]}
+                {!e.paid && <span className="ml-2 font-mono text-[0.65rem] uppercase tracking-wider text-warn">to pay</span>}
+              </span>
+              <span className="font-mono">{formatMoney(e.amountMinor, e.currency)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex items-center justify-between gap-3">
+        <span className="label">{expenses.length > 1 ? "Total" : expenses[0].label || EXPENSE_CATEGORIES[expenses[0].category]}</span>
+        <span className="flex items-center gap-2 font-mono">
+          {expenseTotals(expenses)}
+          <span className={`stamp ${unpaid ? "text-warn" : "text-ok"}`}>{unpaid ? (expenses.every((e) => !e.paid) ? "To pay" : "Part paid") : "Paid"}</span>
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -138,14 +165,14 @@ export function ItemCard({ item, editTo, onDay }: { item: ItineraryItem; editTo?
         </a>
       )}
       {item.notes && <p className="mt-3 whitespace-pre-wrap text-[0.95rem]">{item.notes}</p>}
-      {(item.confirmation || item.url || editTo || item.costMinor != null || (item.mode && item.fromPlace && item.toPlace)) && (
+      <CostList expenses={item.expenses ?? []} />
+      {(item.confirmation || item.url || editTo || (item.mode && item.fromPlace && item.toPlace)) && (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t-[1.5px] border-dashed border-rule pt-3">
           {item.confirmation && (
             <span className="font-mono text-xs">
               <span className="label">Ref</span> {item.confirmation}
             </span>
           )}
-          <CostStamp item={item} />
           {item.mode && item.fromPlace && item.toPlace && ["car", "bike", "walk", "bus"].includes(item.mode) && (
             <a href={routeUrl(item.fromPlace, item.toPlace, item.mode)} target="_blank" rel="noreferrer" className="label underline underline-offset-4">
               Route ↗

@@ -32,28 +32,55 @@ export function ModePicker({ mode, onChange }: { mode: TravelMode; onChange: (m:
   );
 }
 
-function VehicleSelect({ tripId, value, onChange, mode }: { tripId: string; value: string; onChange: (v: string) => void; mode: TravelMode }) {
+/**
+ * The "which car / which bike" picker: your own vehicles listed by name,
+ * followed by hire and other options. Sets details.source and details.vehicleId together.
+ */
+function SourceSelect({ tripId, mode, field, details, setDetails }: { tripId: string; mode: TravelMode; field: DetailField; details: TravelDetails; setDetails: (d: TravelDetails) => void }) {
   const list = useQuery({ queryKey: ["vehicles-for-trip", tripId], queryFn: () => api.vehiclesForTrip(tripId) });
-  const options = (list.data ?? []).filter((v) => (mode === "bike" ? v.kind === "bike" : v.kind !== "bike"));
+  const mine = (list.data ?? []).filter((v) => (mode === "bike" ? v.kind === "bike" : v.kind !== "bike"));
+  const others = field.options!.filter((o) => o.value !== "own");
+  const value = details.source === "own" && details.vehicleId ? `vehicle:${details.vehicleId}` : ((details.source as string) ?? "");
+  const change = (v: string) => {
+    const next = { ...details };
+    delete next.vehicleId;
+    if (v.startsWith("vehicle:")) {
+      next.source = "own";
+      next.vehicleId = v.slice(8);
+      delete next.powertrain; // comes from the vehicle
+    } else if (v) next.source = v;
+    else delete next.source;
+    setDetails(next);
+  };
   return (
     <div className="space-y-1">
-      <select className="field" value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{list.isPending ? "Loading…" : options.length ? "Choose…" : "No vehicles yet"}</option>
-        {options.map((v) => (
-          <option key={v.id} value={v.id}>
-            {v.name}
-          </option>
-        ))}
+      <select className="field" value={value} onChange={(e) => change(e.target.value)}>
+        <option value="">—</option>
+        {mine.length > 0 && (
+          <optgroup label={mode === "bike" ? "Our bikes" : "Our vehicles"}>
+            {mine.map((v) => (
+              <option key={v.id} value={`vehicle:${v.id}`}>
+                {v.name}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        <optgroup label={mine.length ? "Or" : ""}>
+          {others.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </optgroup>
       </select>
       <Link to="/vehicles" className="label hover:text-ink">
-        Manage vehicles →
+        {mine.length ? "Manage vehicles →" : `Add your ${mode === "bike" ? "bikes" : "vehicles"} →`}
       </Link>
     </div>
   );
 }
 
 function DetailInput({ field, value, onChange, tripId, mode }: { field: DetailField; value: unknown; onChange: (v: unknown) => void; tripId: string; mode: TravelMode }) {
-  if (field.kind === "vehicle") return <VehicleSelect tripId={tripId} mode={mode} value={(value as string) ?? ""} onChange={onChange} />;
   if (field.kind === "toggle")
     return (
       <label className="flex min-h-11 items-center gap-2">
@@ -113,9 +140,12 @@ export function TravelDetailsFields({
         </Field>
       </div>
       <div className="grid grid-cols-2 gap-x-2 gap-y-4">
-        {activeFields(mode, details).map((f) => (
-          <div key={f.key} className={f.half ? "" : "col-span-2"}>
+        {activeFields(mode, details).filter((f) => f.kind !== "vehicle").map((f) => (
+          <div key={f.key} className={f.half && f.key !== "source" ? "" : "col-span-2"}>
             <Field label={f.label}>
+              {f.key === "source" && (mode === "car" || mode === "bike") ? (
+                <SourceSelect tripId={tripId} mode={mode} field={f} details={details} setDetails={setDetails} />
+              ) : (
               <DetailInput
                 field={f}
                 tripId={tripId}
@@ -128,6 +158,7 @@ export function TravelDetailsFields({
                   setDetails(next);
                 }}
               />
+              )}
             </Field>
           </div>
         ))}

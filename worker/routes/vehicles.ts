@@ -27,7 +27,6 @@ function parseVehicle(body: unknown, partial: boolean) {
     if (b.powertrain && !(typeof b.powertrain === "string" && b.powertrain in POWERTRAIN_LABELS)) throw bad("Unknown power type");
     out.powertrain = (b.powertrain as string) || null;
   }
-  if ("rego" in b) out.rego = str(b.rego, 20);
   if ("notes" in b) out.notes = str(b.notes, 2000);
   if ("archived" in b) out.archived = !!b.archived;
   return out;

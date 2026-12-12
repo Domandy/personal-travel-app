@@ -77,9 +77,6 @@ export interface ItineraryItem {
   fromPlace: string | null;
   toPlace: string | null;
   details: TravelDetails | null;
-  costMinor: number | null;
-  costCurrency: string | null;
-  paid: boolean;
   url: string | null;
   confirmation: string | null;
   notes: string | null;
@@ -88,6 +85,39 @@ export interface ItineraryItem {
   updatedAt: string;
   /** Present when details.vehicleId points at a known vehicle. */
   vehicle?: VehicleSummary | null;
+  expenses: Expense[];
+}
+
+export type ExpenseCategory = "booking" | "fuel" | "charging" | "tolls" | "parking" | "food" | "other";
+
+export const EXPENSE_CATEGORIES: Record<ExpenseCategory, string> = {
+  booking: "Booking / ticket",
+  fuel: "Fuel",
+  charging: "Charging",
+  tolls: "Tolls",
+  parking: "Parking",
+  food: "Food",
+  other: "Other",
+};
+
+export interface Expense {
+  id: string;
+  itemId: string;
+  category: ExpenseCategory;
+  label: string | null;
+  amountMinor: number;
+  currency: string;
+  paid: boolean;
+  position: number;
+}
+
+/** What the client sends: amounts as decimals. */
+export interface ExpenseInput {
+  category: ExpenseCategory;
+  label?: string | null;
+  amount: number | string;
+  currency: string;
+  paid: boolean;
 }
 
 export type ItineraryInput = Pick<
@@ -103,9 +133,6 @@ export type ItineraryInput = Pick<
   | "fromPlace"
   | "toPlace"
   | "details"
-  | "costMinor"
-  | "costCurrency"
-  | "paid"
   | "url"
   | "confirmation"
   | "notes"
@@ -130,7 +157,6 @@ export interface VehicleSummary {
 }
 
 export interface Vehicle extends VehicleSummary {
-  rego: string | null;
   notes: string | null;
   archived: boolean;
   createdAt: string;

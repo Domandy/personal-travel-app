@@ -49,3 +49,24 @@ describe("travel details", () => {
     expect(fromMinor(1234, "AUD")).toBe(12.34);
   });
 });
+
+import { parseExpenses } from "../worker/validate";
+
+describe("plan costs", () => {
+  it("parses several costs, skips blanks and stores cents", () => {
+    expect(
+      parseExpenses([
+        { category: "fuel", amount: "82.40", currency: "EUR", paid: true },
+        { category: "charging", label: "Enna", amount: 31, currency: "EUR" },
+        { category: "tolls", amount: "", currency: "EUR" },
+      ]),
+    ).toEqual([
+      { category: "fuel", label: null, amountMinor: 8240, currency: "EUR", paid: true },
+      { category: "charging", label: "Enna", amountMinor: 3100, currency: "EUR", paid: false },
+    ]);
+  });
+  it("rejects bad amounts and currencies", () => {
+    expect(() => parseExpenses([{ category: "fuel", amount: -1, currency: "EUR" }])).toThrow();
+    expect(() => parseExpenses([{ category: "fuel", amount: 1, currency: "euro" }])).toThrow();
+  });
+});
