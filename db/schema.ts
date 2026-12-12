@@ -23,6 +23,8 @@ export const trips = sqliteTable("trips", {
   timeZone: text("time_zone"),
   /** One of the palette keys in shared/palette.ts. */
   color: text("color").notNull().default("sunset"),
+  /** Landscape for the trip card (shared/scenes.ts). Null means pick one from the destination. */
+  scene: text("scene"),
   notes: text("notes"),
   archived: integer("archived", { mode: "boolean" }).notNull().default(false),
   createdBy: text("created_by").notNull(),

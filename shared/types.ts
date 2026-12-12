@@ -28,6 +28,8 @@ export interface Trip {
   endDate: string | null;
   timeZone: string | null;
   color: string;
+  /** Scene override; null means auto-pick from the destination. */
+  scene: string | null;
   notes: string | null;
   archived: boolean;
   createdBy: string;
@@ -48,7 +50,7 @@ export interface Member {
   joinedAt: string | null;
 }
 
-export type TripInput = Pick<Trip, "name" | "destination" | "startDate" | "endDate" | "timeZone" | "color" | "notes">;
+export type TripInput = Pick<Trip, "name" | "destination" | "startDate" | "endDate" | "timeZone" | "color" | "scene" | "notes">;
 
 export const canEdit = (role: Role) => role === "owner" || role === "participant";
 export const canManage = (role: Role) => role === "owner";

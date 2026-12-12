@@ -1,5 +1,6 @@
 import { HTTPException } from "hono/http-exception";
 import { isTripColor } from "../shared/palette";
+import { isScene } from "../shared/scenes";
 import { cleanDetails, isTravelMode, type TravelMode } from "../shared/travel";
 import { isCurrency, toMinor } from "../shared/money";
 import type { ExpenseCategory } from "../shared/types";
@@ -53,6 +54,10 @@ export function parseTrip(body: unknown, partial: boolean): Partial<TripInput> {
   if ("color" in b) {
     if (!isTripColor(b.color)) throw bad("Unknown colour");
     out.color = b.color;
+  }
+  if ("scene" in b) {
+    if (b.scene !== null && b.scene !== "" && !isScene(b.scene)) throw bad("Unknown scene");
+    out.scene = b.scene ? (b.scene as string) : null;
   }
   return out;
 }

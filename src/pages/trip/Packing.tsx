@@ -32,7 +32,7 @@ export function Packing() {
     <div className="space-y-5">
       {lists.data.length > 1 && (
         <div className="-mx-4 overflow-x-auto px-4">
-          <div className="inline-flex rounded-full border border-line bg-card p-1 shadow-[var(--shadow-hard-sm)]" role="tablist">
+          <div className="inline-flex rounded-full bg-soft p-1" role="tablist">
             {lists.data.map((l) => {
               const packed = l.items.filter((i) => i.packed).length;
               const active = l.id === current.id;
@@ -42,10 +42,10 @@ export function Packing() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setParams({ list: l.id }, { replace: true })}
-                  className={`min-h-9 whitespace-nowrap rounded-full px-4 text-sm font-medium ${active ? "bg-ink text-card" : ""}`}
+                  className={`min-h-11 whitespace-nowrap rounded-full px-4 text-sm font-bold ${active ? "bg-ink text-white" : "text-muted"}`}
                 >
                   {listLabel(l, email)}
-                  {l.items.length > 0 && <span className={`ml-1.5 font-mono text-xs ${active ? "text-card/70" : "text-muted"}`}>{packed}/{l.items.length}</span>}
+                  {l.items.length > 0 && <span className={`ml-1.5 font-mono text-xs ${active ? "text-white/75" : "text-muted"}`}>{packed}/{l.items.length}</span>}
                 </button>
               );
             })}
@@ -91,14 +91,14 @@ function ListView({ trip, list, me }: { trip: TripWithRole; list: PackingList; m
 
   return (
     <div className="space-y-5">
-      <section className="card p-4">
+      <section className="relative overflow-hidden rounded-2xl bg-butter p-5 pr-28 text-[#4a3600]">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="font-display text-2xl">
             {isShared ? "Shared list" : isMine ? "My list" : `${list.ownerName || list.ownerEmail}'s list`}
           </h2>
-          <span className="font-mono text-sm">{total ? `${packed} / ${total} packed` : ""}</span>
+          <span className="font-mono text-sm font-extrabold">{total ? `${packed} / ${total}` : ""}</span>
         </div>
-        <p className="mt-0.5 text-sm text-muted">
+        <p className="mt-0.5 text-sm opacity-85">
           {isShared
             ? "Things for the whole group, like the first aid kit or the car charger."
             : isMine
@@ -106,11 +106,20 @@ function ListView({ trip, list, me }: { trip: TripWithRole; list: PackingList; m
               : "Personal list. You can see it because you own this trip."}
         </p>
         {total > 0 && (
-          <div className="mt-3 h-3 overflow-hidden rounded-full border border-line bg-paper" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-            <div className="h-full bg-accent transition-[width] duration-300" style={{ width: `${pct}%` }} />
+          <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/75" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+            <div className="h-full rounded-full bg-leaf transition-[width] duration-300" style={{ width: `${pct}%` }} />
           </div>
         )}
         {pct === 100 && total > 0 && <p className="stamp mt-3 text-ok">All packed</p>}
+        <svg viewBox="0 0 120 100" className="absolute -right-2 bottom-0 h-24 w-28" aria-hidden>
+          <circle cx="86" cy="26" r="16" fill="#FFF8DC" />
+          <rect x="28" y="30" width="56" height="58" rx="12" fill="#FF9F5A" />
+          <rect x="46" y="18" width="20" height="14" rx="5" fill="none" stroke="#E9814B" strokeWidth="5" />
+          <path d="M42 30v58M70 30v58" stroke="#FFC08F" strokeWidth="5" />
+          <circle cx="40" cy="92" r="5" fill="#3F414E" />
+          <circle cx="72" cy="92" r="5" fill="#3F414E" />
+          <path d="M84 48 l14 6-4 10-14-6z" fill="#7FB77E" />
+        </svg>
       </section>
 
       {list.canEdit && <AddItem trip={trip} list={list} />}
@@ -121,7 +130,7 @@ function ListView({ trip, list, me }: { trip: TripWithRole; list: PackingList; m
         <>
           <div className="flex items-center justify-between">
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" className="h-4 w-4 accent-[var(--color-ink)]" checked={hidePacked} onChange={(e) => setHidePacked(e.target.checked)} />
+              <input type="checkbox" className="h-5 w-5 accent-[var(--color-leaf)]" checked={hidePacked} onChange={(e) => setHidePacked(e.target.checked)} />
               Hide packed
             </label>
             {list.canEdit && packed > 0 && (
@@ -136,7 +145,7 @@ function ListView({ trip, list, me }: { trip: TripWithRole; list: PackingList; m
             return (
               <section key={cat}>
                 <h3 className="label mb-2">{PACKING_CATEGORIES[cat]}</h3>
-                <ul className="card divide-y divide-dashed divide-rule">
+                <ul className="card divide-y divide-rule">
                   {items.map((item) => (
                     <li key={item.id} className="flex items-center gap-3 px-3">
                       <label className="flex min-h-12 flex-1 cursor-pointer items-center gap-3 py-2">
@@ -149,15 +158,19 @@ function ListView({ trip, list, me }: { trip: TripWithRole; list: PackingList; m
                         />
                         <span
                           aria-hidden
-                          className={`grid h-6 w-6 shrink-0 place-items-center rounded-[5px] border border-line-strong transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent ${item.packed ? "bg-ink text-card" : "bg-card"}`}
+                          data-on={item.packed} className="tick peer-focus-visible:ring-2 peer-focus-visible:ring-ink peer-focus-visible:ring-offset-2"
                         >
-                          {item.packed && "✓"}
+                          {item.packed && (
+                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+                              <path d="m5 12 5 5 9-10" />
+                            </svg>
+                          )}
                         </span>
-                        <span className={`flex-1 ${item.packed ? "text-muted line-through decoration-accent decoration-2" : ""}`}>{item.name}</span>
+                        <span className={`flex-1 ${item.packed ? "text-muted line-through" : ""}`}>{item.name}</span>
                         {item.quantity > 1 && <span className="font-mono text-sm text-muted">×{item.quantity}</span>}
                       </label>
                       {list.canEdit && (
-                        <button aria-label={`Remove ${item.name}`} onClick={() => remove.mutate(item)} className="grid h-10 w-8 place-items-center text-muted hover:text-danger">
+                        <button aria-label={`Remove ${item.name}`} onClick={() => remove.mutate(item)} className="grid h-11 w-10 place-items-center text-muted hover:text-danger">
                           ×
                         </button>
                       )}
@@ -195,7 +208,7 @@ function AddItem({ trip, list }: { trip: TripWithRole; list: PackingList }) {
       <div className="flex gap-2">
         <input className="field flex-1" value={name} onChange={(e) => setName(e.target.value)} placeholder="Add an item…" maxLength={120} aria-label="Item name" />
         <input type="number" min={1} max={99} className="field w-16 px-2 text-center font-mono" value={qty} onChange={(e) => setQty(Math.max(1, Math.min(99, Number(e.target.value) || 1)))} aria-label="Quantity" />
-        <button className="btn btn-primary px-4" disabled={add.isPending || !name.trim()} aria-label="Add item">
+        <button className="btn btn-primary w-12 rounded-[14px] px-0" disabled={add.isPending || !name.trim()} aria-label="Add item">
           +
         </button>
       </div>
@@ -209,7 +222,7 @@ function AddItem({ trip, list }: { trip: TripWithRole; list: PackingList }) {
               localStorage.setItem("packing:lastCategory", c);
             }}
             aria-pressed={category === c}
-            className={`min-h-8 whitespace-nowrap rounded-full border px-3 font-mono text-[0.7rem] uppercase tracking-wider ${category === c ? "border-ink bg-ink text-card" : "border-line"}`}
+            className={`min-h-10 whitespace-nowrap rounded-full px-3.5 text-sm font-semibold ${category === c ? "bg-ink text-white" : "bg-card shadow-[inset_0_0_0_1px_var(--color-line)]"}`}
           >
             {PACKING_CATEGORIES[c]}
           </button>
