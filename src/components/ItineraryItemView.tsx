@@ -1,3 +1,4 @@
+import { rowSubtitle } from "../lib/rowSubtitle";
 import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router";
 import { EXPENSE_CATEGORIES, ITINERARY_TYPE_META, type Expense, type ItineraryItem } from "../../shared/types";
@@ -54,11 +55,6 @@ function timeLabel(item: ItineraryItem, onDay?: string) {
   const end = item.endTime ? formatTime(item.endTime) : null;
   const endDay = item.endDay && item.endDay !== item.day ? ` ${formatDay(item.endDay)}` : "";
   return end ? `${formatTime(item.startTime)} – ${end}${endDay}` : formatTime(item.startTime);
-}
-
-function routeLine(item: ItineraryItem) {
-  if (!item.mode || (!item.fromPlace && !item.toPlace)) return null;
-  return `${item.fromPlace ?? "?"} → ${item.toPlace ?? "?"}`;
 }
 
 type Pair = [key: string, label: string, value: string, mono: boolean];
@@ -179,11 +175,7 @@ export function ItemRow({ item, to }: { item: ItineraryItem; to: string }) {
           </span>
           <TypeStamp type={item.type} />
         </span>
-        {routeLine(item) ? (
-          <span className="block truncate font-mono text-xs text-muted">{routeLine(item)}</span>
-        ) : (
-          item.location && <span className="block truncate text-sm text-muted">{item.location}</span>
-        )}
+        {rowSubtitle(item) && <span className="block truncate text-sm text-muted">{rowSubtitle(item)}</span>}
       </span>
     </Link>
   );
