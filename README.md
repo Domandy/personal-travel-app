@@ -1,3 +1,46 @@
-# personal-travel-app
+# Trip Log
 
-Personal travel planner. See issues for the backlog.
+A personal travel planner: trips, itineraries, packing lists, and the people coming along.
+
+- **Owners** (you and your partner) create trips and invite people.
+- **Participants** can edit a trip and get their own packing list.
+- **Followers** can view a trip but not change it.
+
+Feature backlog lives in [GitHub issues](https://github.com/Domandy/personal-travel-app/issues).
+
+## Stack
+
+| Part | Choice |
+| --- | --- |
+| App | React 19, TypeScript, Vite, React Router, TanStack Query |
+| Styling | Tailwind CSS v4 with a small retro design system in `src/styles.css` |
+| API | Hono on a Cloudflare Worker (same Worker serves the app) |
+| Database | Cloudflare D1 with Drizzle ORM and SQL migrations |
+| Sign-in | Cloudflare Access with email one-time codes; the app decides access per trip |
+| Hosting | Cloudflare Workers, `uat` and `production` environments |
+
+## Local development
+
+```sh
+npm install
+cp .dev.vars.example .dev.vars   # pick who you're signed in as locally
+npm run db:migrate:local
+npm run dev
+```
+
+Locally there is no Cloudflare Access. You're signed in as `DEV_USER_EMAIL`, and API calls can send an
+`x-dev-user` header to act as someone else.
+
+## Database changes
+
+Edit `db/schema.ts`, then `npm run db:generate -- --name <what-changed>` to write a migration into `migrations/`.
+Deploys apply pending migrations before the new code goes live.
+
+## Deploying
+
+- Merging to `main` deploys to **UAT** (`personal-travel-app-uat.dom-m-scott.workers.dev`).
+- Run the **Deploy** workflow manually with `production` to deploy to production
+  (`personal-travel-app.dom-m-scott.workers.dev`).
+
+The workflow needs a `CLOUDFLARE_API_TOKEN` repository secret with Workers Scripts and D1 edit permissions.
+Each Worker also needs an `OWNER_EMAILS` secret: the comma-separated emails allowed to create trips.
