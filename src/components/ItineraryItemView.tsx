@@ -1,8 +1,8 @@
 import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router";
 import { EXPENSE_CATEGORIES, ITINERARY_TYPE_META, type Expense, type ItineraryItem } from "../../shared/types";
-import { formatDay, formatTime } from "../lib/dates";
-import { POWERTRAIN_LABELS, TRAVEL_MODES, activeFields, routeUrl } from "../../shared/travel";
+import { daysBetween, formatDay, formatTime } from "../lib/dates";
+import { POWERTRAIN_LABELS, STAY_FIELDS, TRAVEL_MODES, activeFields, routeUrl, type DetailField } from "../../shared/travel";
 import { formatMoney } from "../../shared/money";
 import { TravelIcon } from "./TravelIcon";
 import { useMapsStatus } from "./PlaceInput";
@@ -35,7 +35,17 @@ export function TypeStamp({ type }: { type: ItineraryItem["type"] }) {
   );
 }
 
+function stayLabel(item: ItineraryItem, onDay?: string) {
+  const out = item.endDay ?? item.day;
+  const nights = Math.max(1, daysBetween(item.day, out));
+  const n = `${nights} ${nights === 1 ? "night" : "nights"}`;
+  if (onDay && onDay === out && onDay !== item.day) return `Check out${item.endTime ? ` by ${formatTime(item.endTime)}` : ""}`;
+  if (onDay && onDay !== item.day) return `Night ${daysBetween(item.day, onDay) + 1} of ${nights}`;
+  return `Check in${item.startTime ? ` from ${formatTime(item.startTime)}` : ""} · ${n}`;
+}
+
 function timeLabel(item: ItineraryItem, onDay?: string) {
+  if (item.type === "stay") return stayLabel(item, onDay);
   if (!item.startTime) return item.endDay && onDay && onDay !== item.day ? `Continues from ${formatDay(item.day)}` : "Any time";
   if (onDay && onDay !== item.day) {
     const from = `${formatDay(item.day)} ${formatTime(item.startTime)}`;
@@ -53,7 +63,15 @@ function routeLine(item: ItineraryItem) {
 
 /** Mode-specific details as label/value pairs, in the order they are defined. */
 function detailPairs(item: ItineraryItem): [string, string, boolean][] {
-  if (!item.mode || !item.details) return [];
+  if (!item.details) return [];
+  if (item.type === "stay") {
+    const pairs = fieldPairs(STAY_FIELDS, item.details);
+    if (item.endDay && item.endDay !== item.day) {
+      pairs.unshift(["Check-out", `${formatDay(item.endDay)}${item.endTime ? ` ${formatTime(item.endTime)}` : ""}`, true]);
+    }
+    return pairs;
+  }
+  if (!item.mode) return [];
   const pairs: [string, string, boolean][] = [];
   for (const f of activeFields(item.mode, item.details)) {
     const v = item.details[f.key];
@@ -65,6 +83,17 @@ function detailPairs(item: ItineraryItem): [string, string, boolean][] {
     }
     const text =
       f.kind === "select" ? (f.options!.find((o) => o.value === v)?.label ?? String(v)) : f.kind === "toggle" ? "Yes" : f.unit ? `${v} ${f.unit}` : String(v);
+    pairs.push([f.label, text, !!f.mono || f.kind === "number"]);
+  }
+  return pairs;
+}
+
+function fieldPairs(fields: DetailField[], details: Record<string, unknown>): [string, string, boolean][] {
+  const pairs: [string, string, boolean][] = [];
+  for (const f of fields) {
+    const v = details[f.key];
+    if (v === undefined || v === "" || v === null) continue;
+    const text = f.kind === "select" ? (f.options!.find((o) => o.value === v)?.label ?? String(v)) : f.unit ? `${v} ${f.unit}` : String(v);
     pairs.push([f.label, text, !!f.mono || f.kind === "number"]);
   }
   return pairs;
@@ -140,7 +169,11 @@ export function ItemCard({ item, editTo, onDay }: { item: ItineraryItem; editTo?
     item.fromLat != null && item.fromLng != null && item.toLat != null && item.toLng != null;
   const ev = !!status?.chargers && (item.details?.powertrain === "ev" || (!item.details?.powertrain && item.vehicle?.powertrain === "ev"));
   const routeMode = item.mode === "bike" && item.details?.bikeType === "ebike" ? "ebike" : (item.mode ?? "car");
-  const maps = item.location ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.location)}` : null;
+  const maps = item.location
+    ? item.fromLat != null && item.fromLng != null && !item.mode
+      ? `https://www.google.com/maps/search/?api=1&query=${item.fromLat},${item.fromLng}`
+      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.location)}`
+    : null;
   return (
     <article className="tinted relative rounded-2xl p-4" style={{ background: TYPE_TINTS[item.type].bg, color: TYPE_TINTS[item.type].ink }}>
       <div className="flex items-start gap-3">

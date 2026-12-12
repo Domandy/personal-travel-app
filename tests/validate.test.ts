@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTrip, parseEmail, parseRole, checkDateOrder } from "../worker/validate";
+import { parseTrip, parseEmail, parseRole, checkDateOrder, resolveTravel } from "../worker/validate";
 
 describe("trip validation", () => {
   it("requires a name on create but not on update", () => {
@@ -68,5 +68,20 @@ describe("plan costs", () => {
   it("rejects bad amounts and currencies", () => {
     expect(() => parseExpenses([{ category: "fuel", amount: -1, currency: "EUR" }])).toThrow();
     expect(() => parseExpenses([{ category: "fuel", amount: 1, currency: "euro" }])).toThrow();
+  });
+});
+
+describe("stay details", () => {
+  it("keeps accommodation fields and drops unknown ones", () => {
+    expect(resolveTravel("stay", null, { kind: "holiday_park", room: "Cabin 4", guests: "2", phone: "03 5756 2000", flightNo: "QF1" })).toEqual({
+      mode: null,
+      details: { kind: "holiday_park", room: "Cabin 4", guests: 2, phone: "03 5756 2000" },
+    });
+  });
+  it("rejects an unknown accommodation type", () => {
+    expect(() => resolveTravel("stay", null, { kind: "castle" })).toThrow();
+  });
+  it("stores no details for an empty stay", () => {
+    expect(resolveTravel("stay", null, {})).toEqual({ mode: null, details: null });
   });
 });
