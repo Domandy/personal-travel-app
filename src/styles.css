@@ -17,7 +17,10 @@
   --color-card: #fbf7ee;
   --color-ink: #1f1b16;
   --color-muted: #6b6356;
-  --color-rule: #d9cfbb;
+  --color-rule: #e2d8c5;
+  /* Soft warm lines instead of black ink. */
+  --color-line: #ddd2bd;
+  --color-line-strong: #c4b59b;
   --color-accent: #e0623a;
   --color-accent-ink: #b8461f;
   --color-ok: #4f7a3a;
@@ -28,8 +31,8 @@
   --font-display: "Fraunces", ui-serif, Georgia, serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
-  --shadow-hard: 3px 3px 0 0 var(--color-ink);
-  --shadow-hard-sm: 2px 2px 0 0 var(--color-ink);
+  --shadow-hard: 3px 3px 0 0 rgb(92 74 46 / 0.10);
+  --shadow-hard-sm: 2px 2px 0 0 rgb(92 74 46 / 0.10);
   --radius-card: 10px;
 }
 
@@ -59,7 +62,7 @@
 @layer components {
   .card {
     background: var(--color-card);
-    border: 1.5px solid var(--color-ink);
+    border: 1px solid var(--color-line);
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-hard);
   }
@@ -77,7 +80,7 @@
     gap: 0.5rem;
     min-height: 2.75rem;
     padding: 0 1.1rem;
-    border: 1.5px solid var(--color-ink);
+    border: 1px solid var(--color-line-strong);
     border-radius: 999px;
     font-weight: 500;
     background: var(--color-card);
@@ -93,10 +96,12 @@
   }
   .btn-primary {
     background: var(--color-ink);
+    border-color: var(--color-ink);
     color: var(--color-card);
   }
   .btn-accent {
     background: var(--color-accent);
+    border-color: var(--color-accent-ink);
     color: var(--color-ink);
   }
   .btn-ghost {
@@ -107,52 +112,53 @@
   .btn-danger {
     color: var(--color-danger);
     border-color: var(--color-danger);
-    box-shadow: 2px 2px 0 0 var(--color-danger);
+    box-shadow: none;
   }
   .field {
     width: 100%;
     min-height: 2.75rem;
     padding: 0.5rem 0.75rem;
-    border: 1.5px solid var(--color-ink);
+    border: 1px solid var(--color-line-strong);
     border-radius: 8px;
     background: var(--color-card);
     font-size: 1rem;
   }
   .field:focus {
     outline: none;
-    box-shadow: var(--shadow-hard-sm);
+    border-color: var(--color-ink);
+    box-shadow: 0 0 0 3px rgb(224 98 58 / 0.18);
   }
   /* Ticket perforation between two halves of a card. */
   .perforation {
     position: relative;
     height: 0;
-    border-top: 2px dashed var(--color-rule);
+    border-top: 1.5px dashed var(--color-rule);
     margin: 0 0.75rem;
   }
   .perforation::before,
   .perforation::after {
     content: "";
     position: absolute;
-    top: -9px;
+    top: -8.5px;
     width: 16px;
     height: 16px;
     border-radius: 999px;
     background: var(--color-paper);
-    border: 1.5px solid var(--color-ink);
+    border: 1px solid var(--color-line);
   }
   .perforation::before {
-    left: -22px;
+    left: -21.5px;
     clip-path: inset(0 0 0 50%);
   }
   .perforation::after {
-    right: -22px;
+    right: -21.5px;
     clip-path: inset(0 50% 0 0);
   }
   /* Passport-stamp badge for roles and statuses. */
   .stamp {
     display: inline-block;
     padding: 0.1rem 0.45rem;
-    border: 1.5px dashed currentColor;
+    border: 1px dashed currentColor;
     border-radius: 4px;
     font-family: var(--font-mono);
     font-size: 0.625rem;

@@ -86,7 +86,7 @@ function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: Itinerary
                 key={t}
                 onClick={() => setType(t)}
                 aria-pressed={type === t}
-                className={`min-h-10 rounded-full border-[1.5px] px-3.5 text-sm font-medium ${type === t ? "border-ink bg-ink text-card" : "border-ink/25"}`}
+                className={`min-h-10 rounded-full border px-3.5 text-sm font-medium ${type === t ? "border-ink bg-ink text-card" : "border-line"}`}
               >
                 {ITINERARY_TYPE_META[t].label}
               </button>

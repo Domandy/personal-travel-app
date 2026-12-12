@@ -32,7 +32,7 @@ export function Packing() {
     <div className="space-y-5">
       {lists.data.length > 1 && (
         <div className="-mx-4 overflow-x-auto px-4">
-          <div className="inline-flex rounded-full border-[1.5px] border-ink bg-card p-1 shadow-[var(--shadow-hard-sm)]" role="tablist">
+          <div className="inline-flex rounded-full border border-line bg-card p-1 shadow-[var(--shadow-hard-sm)]" role="tablist">
             {lists.data.map((l) => {
               const packed = l.items.filter((i) => i.packed).length;
               const active = l.id === current.id;
@@ -106,7 +106,7 @@ function ListView({ trip, list, me }: { trip: TripWithRole; list: PackingList; m
               : "Personal list. You can see it because you own this trip."}
         </p>
         {total > 0 && (
-          <div className="mt-3 h-3 overflow-hidden rounded-full border-[1.5px] border-ink bg-paper" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+          <div className="mt-3 h-3 overflow-hidden rounded-full border border-line bg-paper" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
             <div className="h-full bg-accent transition-[width] duration-300" style={{ width: `${pct}%` }} />
           </div>
         )}
@@ -149,7 +149,7 @@ function ListView({ trip, list, me }: { trip: TripWithRole; list: PackingList; m
                         />
                         <span
                           aria-hidden
-                          className={`grid h-6 w-6 shrink-0 place-items-center rounded-[5px] border-[1.5px] border-ink transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent ${item.packed ? "bg-ink text-card" : "bg-card"}`}
+                          className={`grid h-6 w-6 shrink-0 place-items-center rounded-[5px] border border-line-strong transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent ${item.packed ? "bg-ink text-card" : "bg-card"}`}
                         >
                           {item.packed && "✓"}
                         </span>
@@ -209,7 +209,7 @@ function AddItem({ trip, list }: { trip: TripWithRole; list: PackingList }) {
               localStorage.setItem("packing:lastCategory", c);
             }}
             aria-pressed={category === c}
-            className={`min-h-8 whitespace-nowrap rounded-full border-[1.5px] px-3 font-mono text-[0.7rem] uppercase tracking-wider ${category === c ? "border-ink bg-ink text-card" : "border-ink/25"}`}
+            className={`min-h-8 whitespace-nowrap rounded-full border px-3 font-mono text-[0.7rem] uppercase tracking-wider ${category === c ? "border-ink bg-ink text-card" : "border-line"}`}
           >
             {PACKING_CATEGORIES[c]}
           </button>

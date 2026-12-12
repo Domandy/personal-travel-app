@@ -33,7 +33,7 @@ export function TripLayout() {
     <div className="space-y-6">
       <Link to="/" className="label">← All trips</Link>
       <header className="card overflow-hidden">
-        <div className="h-3 border-b-[1.5px] border-ink" style={{ background: tripHex(t.color) }} />
+        <div className="h-3 border-b-[1.5px] border-line" style={{ background: tripHex(t.color) }} />
         <div className="space-y-1 px-5 pb-4 pt-4">
           <div className="flex items-start justify-between gap-3">
             <p className="label">{t.destination || "Somewhere"}</p>
@@ -57,8 +57,8 @@ export function TripLayout() {
                 to={tab.to}
                 end={tab.end}
                 className={({ isActive }) =>
-                  `inline-flex min-h-10 items-center rounded-full border-[1.5px] px-4 text-sm font-medium transition-colors ${
-                    isActive || (tab.end && /\/(day|itinerary)\//.test(pathname)) ? "border-ink bg-ink text-card" : "border-ink/25 hover:border-ink"
+                  `inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-medium transition-colors ${
+                    isActive || (tab.end && /\/(day|itinerary)\//.test(pathname)) ? "border-ink bg-ink text-card" : "border-line hover:border-line-strong"
                   }`
                 }
               >

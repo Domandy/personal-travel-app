@@ -62,7 +62,7 @@ export function Itinerary() {
             const n2 = dayNumber(last, trip.startDate, trip.endDate);
             const hasToday = group.days.includes(today);
             return (
-              <li key={first} className="flex items-center justify-between gap-3 rounded-[10px] border-[1.5px] border-dashed border-ink/35 px-4 py-3">
+              <li key={first} className="flex items-center justify-between gap-3 rounded-[10px] border border-dashed border-line px-4 py-3">
                 <Link to={`${base}/day/${hasToday ? today : first}`} className="min-w-0">
                   <span className="font-mono text-xs tracking-widest text-muted">
                     {n1 && n2 ? `DAYS ${String(n1).padStart(2, "0")}–${String(n2).padStart(2, "0")}` : "EXTRA"}
@@ -85,7 +85,7 @@ export function Itinerary() {
           const isToday = day === today;
           return (
             <li key={day} className={`card overflow-hidden ${isToday ? "ring-2 ring-accent ring-offset-2 ring-offset-paper" : ""}`}>
-              <Link to={`${base}/day/${day}`} className="flex items-baseline justify-between gap-3 border-b-[1.5px] border-ink bg-paper/70 px-4 py-2.5">
+              <Link to={`${base}/day/${day}`} className="flex items-baseline justify-between gap-3 border-b-[1.5px] border-line bg-paper/70 px-4 py-2.5">
                 <span className="flex items-baseline gap-3">
                   <span className="font-mono text-xs tracking-widest text-muted">{n ? `DAY ${String(n).padStart(2, "0")}` : "EXTRA"}</span>
                   <span className="font-display text-lg">{formatWeekday(day)}</span>

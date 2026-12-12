@@ -39,7 +39,7 @@ export function Settings() {
         </button>
         <FormError error={archive.error} />
       </section>
-      <section className="card space-y-3 border-danger p-5 shadow-[3px_3px_0_0_var(--color-danger)]">
+      <section className="card space-y-3 border-danger p-5 ">
         <h2 className="font-display text-2xl text-danger">Delete trip</h2>
         <p className="text-muted">This removes the trip and everything in it for everyone. It can't be undone. Type the trip name to confirm.</p>
         <input className="field" value={confirmDelete} onChange={(e) => setConfirmDelete(e.target.value)} placeholder={trip.name} />

@@ -59,10 +59,10 @@ export function Day() {
       {list.length === 0 ? (
         <EmptyState title="A free day">{editable ? "Nothing planned yet. Add something, or enjoy the space." : "Nothing planned yet."}</EmptyState>
       ) : (
-        <ol className="relative space-y-4 border-l-[1.5px] border-dashed border-ink/30 pl-4">
+        <ol className="relative space-y-4 border-l-[1.5px] border-dashed border-line pl-4">
           {list.map((item) => (
             <li key={item.id} id={item.id} className="relative scroll-mt-24">
-              <span className="absolute -left-[1.42rem] top-5 h-3 w-3 rounded-full border-[1.5px] border-ink bg-accent" />
+              <span className="absolute -left-[1.42rem] top-5 h-3 w-3 rounded-full border border-line bg-accent" />
               <ItemCard item={item} onDay={day} editTo={editable ? `${base}/itinerary/${item.id}` : undefined} />
             </li>
           ))}

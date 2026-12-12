@@ -14,7 +14,7 @@ export function TripCard({ trip }: { trip: TripWithRole }) {
   return (
     <Link to={`/trips/${trip.id}`} className="card group block overflow-hidden transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none">
       <div className="flex">
-        <div className="w-2.5 shrink-0 border-r-[1.5px] border-ink" style={{ background: tripHex(trip.color) }} />
+        <div className="w-2.5 shrink-0 border-r-[1.5px] border-line" style={{ background: tripHex(trip.color) }} />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3 px-4 pb-3 pt-4">
             <div className="min-w-0">

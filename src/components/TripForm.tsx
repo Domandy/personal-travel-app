@@ -71,7 +71,7 @@ export function TripForm({
               onClick={() => setColor(key)}
               aria-label={TRIP_COLORS[key].label}
               aria-pressed={color === key}
-              className={`h-10 w-10 rounded-full border-[1.5px] border-ink transition-transform ${color === key ? "scale-110 shadow-[var(--shadow-hard-sm)] ring-2 ring-ink ring-offset-2 ring-offset-paper" : ""}`}
+              className={`h-10 w-10 rounded-full border border-line transition-transform ${color === key ? "scale-110 shadow-[var(--shadow-hard-sm)] ring-2 ring-ink ring-offset-2 ring-offset-paper" : ""}`}
               style={{ background: TRIP_COLORS[key].hex }}
             />
           ))}
