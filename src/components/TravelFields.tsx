@@ -82,7 +82,7 @@ function SourceSelect({ tripId, mode, field, details, setDetails }: { tripId: st
   );
 }
 
-function DetailInput({ field, value, onChange, tripId, mode }: { field: DetailField; value: unknown; onChange: (v: unknown) => void; tripId: string; mode: TravelMode }) {
+export function DetailInput({ field, value, onChange, tripId, mode }: { field: DetailField; value: unknown; onChange: (v: unknown) => void; tripId: string; mode: TravelMode }) {
   if (field.kind === "toggle")
     return (
       <label className="flex min-h-11 items-center gap-2">
@@ -156,6 +156,7 @@ export function TravelDetailsFields({
     // details intentionally left out: only re-route when the ends or mode change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routable, routeMode, from.lat, from.lng, to.lat, to.lng]);
+  const autoRouted = routable && (routeState.status === "done" || routeState.status === "loading");
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2">
@@ -172,7 +173,11 @@ export function TravelDetailsFields({
         </p>
       )}
       <div className="grid grid-cols-2 gap-x-2 gap-y-4">
-        {activeFields(mode, details).filter((f) => f.kind !== "vehicle").map((f) => (
+        {activeFields(mode, details)
+          .filter((f) => f.kind !== "vehicle")
+          // The route line above already shows these once they're worked out from the map.
+          .filter((f) => !(autoRouted && AUTO_ROUTE_KEYS.includes(f.key)))
+          .map((f) => (
           <div key={f.key} className={f.half && f.key !== "source" ? "" : "col-span-2"}>
             <Field label={f.label}>
               {f.key === "source" && (mode === "car" || mode === "bike") ? (
@@ -198,6 +203,8 @@ export function TravelDetailsFields({
     </div>
   );
 }
+
+const AUTO_ROUTE_KEYS = ["distanceKm", "driveTime"];
 
 function formatDuration(min: number) {
   const h = Math.floor(min / 60);

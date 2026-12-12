@@ -1,7 +1,7 @@
 import { HTTPException } from "hono/http-exception";
 import { isTripColor } from "../shared/palette";
 import { isScene } from "../shared/scenes";
-import { cleanDetails, isTravelMode, type TravelMode } from "../shared/travel";
+import { cleanDetails, cleanStayDetails, isTravelMode, type TravelMode } from "../shared/travel";
 import { isCurrency, toMinor } from "../shared/money";
 import type { ExpenseCategory } from "../shared/types";
 import type { ItineraryInput, Role, TripInput } from "../shared/types";
@@ -175,8 +175,16 @@ export function parsePackingItem(body: unknown, partial: boolean) {
   return out;
 }
 
-/** Validates details against the mode. Only travel plans carry a mode and details. */
+/** Validates details against the mode. Travel plans carry a mode and details; stays carry accommodation details. */
 export function resolveTravel(type: string, mode: TravelMode | null | undefined, details: unknown) {
+  if (type === "stay") {
+    try {
+      const d = cleanStayDetails(details);
+      return { mode: null, details: Object.keys(d).length ? d : null };
+    } catch (e) {
+      throw bad((e as Error).message);
+    }
+  }
   if (type !== "travel") return { mode: null, details: null };
   const m: TravelMode = mode ?? "other";
   try {
