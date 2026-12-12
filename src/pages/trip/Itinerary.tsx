@@ -1,8 +1,28 @@
 import { Link, useOutletContext } from "react-router";
-import { canEdit, type ItineraryItem, type TripWithRole } from "../../../shared/types";
-import { dayNumber, formatDay, formatWeekday, todayIso, tripDays } from "../../lib/dates";
+import {
+  canEdit,
+  type ItineraryItem,
+  type TripWithRole,
+} from "../../../shared/types";
+import {
+  addDays,
+  dayNumber,
+  formatDay,
+  formatWeekday,
+  todayIso,
+  tripDays,
+} from "../../lib/dates";
 import { EmptyState, ErrorState, Loading } from "../../components/ui";
-import { ItemRow } from "../../components/ItineraryItemView";
+import { ItemRow, TYPE_TINTS } from "../../components/ItineraryItemView";
+
+/** Day tabs cycle through the brand colours; text colours keep ≥ 4.5:1 contrast. */
+const TAB_COLOURS = [
+  { bg: "#DDEFD9", ink: "#173D2A" },
+  { bg: "#FFE3CF", ink: "#5A2E10" },
+  { bg: "#FFF0B3", ink: "#4A3600" },
+  { bg: "#E4DEFF", ink: "#3B3170" },
+];
+const TODAY_TAB = { bg: "#FF9F5A", ink: "#3F1E06" };
 import { useItinerary } from "./itineraryQueries";
 
 export function Itinerary() {
@@ -12,8 +32,21 @@ export function Itinerary() {
   if (items.isError) return <ErrorState error={items.error} />;
 
   const byDay = new Map<string, ItineraryItem[]>();
-  for (const item of items.data) byDay.set(item.day, [...(byDay.get(item.day) ?? []), item]);
+  for (const item of items.data)
+    byDay.set(item.day, [...(byDay.get(item.day) ?? []), item]);
+  // Stays carry over to the nights after check-in, so those days aren't "empty".
+  const staying = new Map<string, ItineraryItem[]>();
+  for (const item of items.data) {
+    if (item.type !== "stay" || !item.endDay || item.endDay <= item.day)
+      continue;
+    for (let d = addDays(item.day, 1); d <= item.endDay; d = addDays(d, 1))
+      staying.set(d, [...(staying.get(d) ?? []), item]);
+  }
   const days = tripDays(trip.startDate, trip.endDate, [...byDay.keys()]);
+  const busy = new Set([
+    ...byDay.keys(),
+    ...[...staying.keys()].filter((d) => days.includes(d)),
+  ]);
   const editable = canEdit(trip.role);
   const today = todayIso();
   const base = `/trips/${trip.id}`;
@@ -23,7 +56,10 @@ export function Itinerary() {
       <EmptyState title="Nothing planned yet">
         {editable ? (
           <>
-            <p>Add trip dates in Settings to get a day-by-day plan, or just start adding things.</p>
+            <p>
+              Add trip dates in Settings to get a day-by-day plan, or just start
+              adding things.
+            </p>
             <Link to={`${base}/itinerary/new`} className="btn btn-accent mt-4">
               + Add to itinerary
             </Link>
@@ -39,7 +75,8 @@ export function Itinerary() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <p className="label">
-          {items.data.length} plan{items.data.length === 1 ? "" : "s"} over {days.length} day{days.length === 1 ? "" : "s"}
+          {items.data.length} plan{items.data.length === 1 ? "" : "s"} over{" "}
+          {days.length} day{days.length === 1 ? "" : "s"}
         </p>
         <div className="flex gap-2">
           {days.includes(today) && (
@@ -48,69 +85,158 @@ export function Itinerary() {
             </Link>
           )}
           {editable && (
-            <Link to={`${base}/itinerary/new`} className="btn btn-accent min-h-9 text-sm">
+            <Link
+              to={`${base}/itinerary/new`}
+              className="btn btn-accent min-h-9 text-sm"
+            >
               + Add
             </Link>
           )}
         </div>
       </div>
-      <ol className="space-y-4">
-        {groupEmptyDays(days, byDay).map((group) => {
+      <ol className="space-y-3">
+        {groupEmptyDays(days, busy).map((group) => {
           if (group.kind === "empty") {
-            const [first, last] = [group.days[0], group.days[group.days.length - 1]];
+            const [first, last] = [
+              group.days[0],
+              group.days[group.days.length - 1],
+            ];
             const n1 = dayNumber(first, trip.startDate, trip.endDate);
             const n2 = dayNumber(last, trip.startDate, trip.endDate);
             const hasToday = group.days.includes(today);
             return (
-              <li key={first} className="flex items-center justify-between gap-3 rounded-2xl bg-soft px-4 py-3">
-                <Link to={`${base}/day/${hasToday ? today : first}`} className="min-w-0">
-                  <span className="font-mono text-xs font-extrabold tracking-wider text-muted">
-                    {n1 && n2 ? `DAYS ${String(n1).padStart(2, "0")}–${String(n2).padStart(2, "0")}` : "EXTRA"}
+              <li
+                key={first}
+                className="grid grid-cols-[3.75rem_1fr] overflow-hidden sm:grid-cols-[4.5rem_1fr] rounded-2xl border border-dashed border-line-strong"
+              >
+                <Link
+                  to={`${base}/day/${hasToday ? today : first}`}
+                  className="flex flex-col items-center justify-center bg-soft py-3 text-muted"
+                >
+                  <span className="text-[0.65rem] font-extrabold tracking-[0.14em]">
+                    DAYS
                   </span>
-                  <span className="block font-mono text-sm">
-                    {formatDay(first)} – {formatDay(last)} <span className="text-muted">· nothing planned yet</span>
+                  <span className="font-mono text-base font-extrabold tabular-nums leading-tight">
+                    {n1 && n2 ? `${pad(n1)}–${pad(n2)}` : "—"}
                   </span>
                 </Link>
-                {editable && (
-                  <Link to={`${base}/itinerary/new?day=${first}`} className="label shrink-0 hover:text-ink">
-                    + Add
+                <div className="flex items-center justify-between gap-3 px-4 py-3">
+                  <Link
+                    to={`${base}/day/${hasToday ? today : first}`}
+                    className="min-w-0 text-sm"
+                  >
+                    <span className="font-mono tabular-nums">
+                      {formatDay(first)} – {formatDay(last)}
+                    </span>
+                    <span className="block text-muted">
+                      Free days, nothing planned yet
+                    </span>
                   </Link>
-                )}
+                  {editable && (
+                    <Link
+                      to={`${base}/itinerary/new?day=${first}`}
+                      className="label flex min-h-11 shrink-0 items-center hover:text-ink"
+                    >
+                      + Add
+                    </Link>
+                  )}
+                </div>
               </li>
             );
           }
           const day = group.days[0];
           const list = byDay.get(day) ?? [];
+          const stays = staying.get(day) ?? [];
           const n = dayNumber(day, trip.startDate, trip.endDate);
           const isToday = day === today;
+          const tab = isToday
+            ? TODAY_TAB
+            : TAB_COLOURS[days.indexOf(day) % TAB_COLOURS.length];
           return (
-            <li key={day} className={`card overflow-hidden ${isToday ? "ring-2 ring-tangerine ring-offset-2 ring-offset-paper" : ""}`}>
-              <Link to={`${base}/day/${day}`} className="flex min-h-12 items-center justify-between gap-3 border-b border-rule px-4 py-2.5">
-                <span className="flex items-baseline gap-3">
-                  <span className="rounded-full bg-cream px-2 py-0.5 font-mono text-xs font-extrabold tracking-wider text-[#6b4f00]">{n ? `DAY ${String(n).padStart(2, "0")}` : "EXTRA"}</span>
-                  <span className="text-lg font-extrabold">{formatWeekday(day)}</span>
-                </span>
-                <span className="font-mono text-sm">
-                  {isToday && <span className="stamp mr-2 text-[#9a4a06]">Today</span>}
-                  {formatDay(day)} →
-                </span>
-              </Link>
-              {list.length ? (
-                <div className="divide-y divide-rule px-4">
-                  {list.map((item) => (
-                    <ItemRow key={item.id} item={item} to={`${base}/day/${day}#${item.id}`} />
-                  ))}
-                </div>
-              ) : (
-                <div className="flex items-center justify-between px-4 py-3 text-sm text-muted">
-                  <span>Nothing planned</span>
-                  {editable && (
-                    <Link to={`${base}/itinerary/new?day=${day}`} className="label hover:text-ink">
-                      + Add
-                    </Link>
+            <li
+              key={day}
+              className={`card grid grid-cols-[3.75rem_1fr] overflow-hidden sm:grid-cols-[4.5rem_1fr] ${isToday ? "ring-2 ring-tangerine ring-offset-2 ring-offset-paper" : ""}`}
+            >
+              <div
+                className="flex flex-col items-center justify-between gap-2 py-3"
+                style={{ background: tab.bg, color: tab.ink }}
+              >
+                <Link
+                  to={`${base}/day/${day}`}
+                  className="flex flex-col items-center"
+                  aria-label={`${n ? `Day ${n}, ` : ""}${formatWeekday(day)} ${formatDay(day)}`}
+                >
+                  <span className="text-[0.65rem] font-extrabold tracking-[0.14em]">
+                    {isToday ? "TODAY" : n ? "DAY" : "EXTRA"}
+                  </span>
+                  {n != null && (
+                    <span className="font-mono text-3xl font-extrabold tabular-nums leading-none">
+                      {pad(n)}
+                    </span>
                   )}
-                </div>
-              )}
+                  <span className="mt-2 block rotate-180 text-sm font-extrabold uppercase tracking-[0.12em] [writing-mode:vertical-rl]">
+                    <span className="sm:hidden">
+                      {formatWeekday(day).slice(0, 3)}
+                    </span>
+                    <span className="hidden sm:inline">
+                      {formatWeekday(day)}
+                    </span>
+                  </span>
+                  <span className="mt-2 text-center font-mono text-xs font-bold leading-tight tabular-nums">
+                    {formatDay(day)}
+                  </span>
+                </Link>
+                {editable && (
+                  <Link
+                    to={`${base}/itinerary/new?day=${day}`}
+                    className="flex h-11 w-11 items-center justify-center rounded-full bg-white/70 text-xl font-bold leading-none hover:bg-white"
+                    aria-label={`Add to ${formatWeekday(day)} ${formatDay(day)}`}
+                    title="Add to this day"
+                  >
+                    +
+                  </Link>
+                )}
+              </div>
+              <div className="min-w-0 px-3 py-2 sm:px-4">
+                {stays.map((s) => (
+                  <Link
+                    key={s.id}
+                    to={`${base}/day/${day}#${s.id}`}
+                    className="my-2 flex min-h-9 items-center gap-2 rounded-full px-3 text-sm font-semibold"
+                    style={{
+                      background: TYPE_TINTS.stay.bg,
+                      color: TYPE_TINTS.stay.ink,
+                    }}
+                  >
+                    <BedIcon />
+                    <span className="truncate">
+                      {s.endDay === day ? "Check out · " : "Staying at "}
+                      {s.title}
+                    </span>
+                  </Link>
+                ))}
+                {list.length > 0 ? (
+                  <ol className="relative ml-1 border-l-2 border-dotted border-line-strong">
+                    {list.map((item) => (
+                      <li key={item.id} className="relative pl-4">
+                        <span
+                          aria-hidden
+                          className="absolute -left-[7px] top-4 h-3 w-3 rounded-full ring-2 ring-card"
+                          style={{ background: TYPE_TINTS[item.type].ink }}
+                        />
+                        <ItemRow
+                          item={item}
+                          to={`${base}/day/${day}#${item.id}`}
+                        />
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  !stays.length && (
+                    <p className="py-3 text-sm text-muted">Nothing planned</p>
+                  )
+                )}
+              </div>
             </li>
           );
         })}
@@ -122,13 +248,36 @@ export function Itinerary() {
 type DayGroup = { kind: "day" | "empty"; days: string[] };
 
 /** Runs of two or more empty days collapse into one row so the plan stays scannable. */
-function groupEmptyDays(days: string[], byDay: Map<string, ItineraryItem[]>): DayGroup[] {
+function groupEmptyDays(days: string[], busy: Set<string>): DayGroup[] {
   const groups: DayGroup[] = [];
   for (const day of days) {
-    const empty = !byDay.has(day);
+    const empty = !busy.has(day);
     const last = groups[groups.length - 1];
     if (empty && last?.kind === "empty") last.days.push(day);
     else groups.push({ kind: empty ? "empty" : "day", days: [day] });
   }
-  return groups.map((g) => (g.kind === "empty" && g.days.length === 1 ? { kind: "day", days: g.days } : g));
+  return groups.map((g) =>
+    g.kind === "empty" && g.days.length === 1
+      ? { kind: "day", days: g.days }
+      : g,
+  );
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+function BedIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-4 w-4 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9" />
+    </svg>
+  );
 }
