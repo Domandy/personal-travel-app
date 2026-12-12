@@ -69,6 +69,16 @@ export const itineraryItems = sqliteTable(
     endDay: text("end_day"),
     endTime: text("end_time"),
     location: text("location"),
+    /** Travel plans only. */
+    mode: text("mode", { enum: ["plane", "train", "car", "bus", "ferry", "bike", "walk", "other"] }),
+    fromPlace: text("from_place"),
+    toPlace: text("to_place"),
+    /** JSON object of mode-specific details; see shared/travel.ts. */
+    details: text("details", { mode: "json" }).$type<Record<string, string | number | boolean>>(),
+    /** Cost in the currency's minor unit (cents). */
+    costMinor: integer("cost_minor"),
+    costCurrency: text("cost_currency"),
+    paid: integer("paid", { mode: "boolean" }).notNull().default(false),
     url: text("url"),
     confirmation: text("confirmation"),
     notes: text("notes"),
@@ -110,4 +120,21 @@ export const packingItems = sqliteTable(
     ...timestamps,
   },
   (t) => [index("packing_items_list_idx").on(t.listId)],
+);
+
+/** Someone's own vehicles, reusable across trips. */
+export const vehicles = sqliteTable(
+  "vehicles",
+  {
+    id: text("id").primaryKey(),
+    ownerEmail: text("owner_email").notNull(),
+    name: text("name").notNull(),
+    kind: text("kind", { enum: ["car", "campervan", "motorbike", "bike", "other"] }).notNull().default("car"),
+    powertrain: text("powertrain"),
+    rego: text("rego"),
+    notes: text("notes"),
+    archived: integer("archived", { mode: "boolean" }).notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [index("vehicles_owner_idx").on(t.ownerEmail)],
 );

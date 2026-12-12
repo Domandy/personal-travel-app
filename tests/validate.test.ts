@@ -22,3 +22,30 @@ describe("trip validation", () => {
     expect(() => parseRole("owner", false)).toThrow();
   });
 });
+
+import { cleanDetails } from "../shared/travel";
+import { toMinor, fromMinor } from "../shared/money";
+
+describe("travel details", () => {
+  it("keeps known fields, coerces numbers and drops hidden ones", () => {
+    expect(cleanDetails("car", { source: "hire", hireCompany: "Europcar", distanceKm: "212.46", bogus: "x" })).toEqual({
+      source: "hire",
+      hireCompany: "Europcar",
+      distanceKm: 212.5,
+    });
+    // vehicleId only applies to your own car
+    expect(cleanDetails("car", { source: "hire", vehicleId: "abc" })).toEqual({ source: "hire" });
+    expect(cleanDetails("car", { source: "own", vehicleId: "abc" })).toEqual({ source: "own", vehicleId: "abc" });
+  });
+
+  it("rejects bad values", () => {
+    expect(() => cleanDetails("plane", { cabin: "cargo" })).toThrow();
+    expect(() => cleanDetails("bike", { distanceKm: -3 })).toThrow();
+  });
+
+  it("stores money in minor units", () => {
+    expect(toMinor(12.34, "EUR")).toBe(1234);
+    expect(toMinor(1500, "JPY")).toBe(1500);
+    expect(fromMinor(1234, "AUD")).toBe(12.34);
+  });
+});

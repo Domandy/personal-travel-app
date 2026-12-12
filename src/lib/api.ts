@@ -1,4 +1,7 @@
-import type { PackingItem, PackingList, ItineraryInput, ItineraryItem, Me, Member, Role, TripInput, TripWithRole } from "../../shared/types";
+import type { Vehicle, VehicleSummary, VehicleUse, PackingItem, PackingList, ItineraryInput, ItineraryItem, Me, Member, Role, TripInput, TripWithRole } from "../../shared/types";
+
+/** Costs are sent as a decimal amount; the server stores minor units. */
+export type ItemPayload = Partial<Omit<ItineraryInput, "costMinor">> & { cost?: number | string | null };
 
 export class ApiError extends Error {
   constructor(
@@ -44,9 +47,9 @@ export const api = {
     request(`/trips/${tripId}/members/${encodeURIComponent(email)}`, { method: "DELETE" }),
 
   itinerary: (tripId: string) => request<ItineraryItem[]>(`/trips/${tripId}/itinerary`),
-  addItem: (tripId: string, input: Partial<ItineraryInput>) =>
+  addItem: (tripId: string, input: ItemPayload) =>
     request<ItineraryItem>(`/trips/${tripId}/itinerary`, { method: "POST", body: body(input) }),
-  updateItem: (tripId: string, itemId: string, input: Partial<ItineraryInput>) =>
+  updateItem: (tripId: string, itemId: string, input: ItemPayload) =>
     request<ItineraryItem>(`/trips/${tripId}/itinerary/${itemId}`, { method: "PATCH", body: body(input) }),
   deleteItem: (tripId: string, itemId: string) => request(`/trips/${tripId}/itinerary/${itemId}`, { method: "DELETE" }),
 
@@ -58,4 +61,10 @@ export const api = {
   deletePackingItem: (tripId: string, itemId: string) => request(`/trips/${tripId}/packing/items/${itemId}`, { method: "DELETE" }),
   unpackAll: (tripId: string, listId: string) =>
     request(`/trips/${tripId}/packing/lists/${encodeURIComponent(listId)}/unpack`, { method: "POST" }),
+
+  vehicles: () => request<Vehicle[]>("/vehicles"),
+  vehiclesForTrip: (tripId: string) => request<VehicleSummary[]>(`/vehicles/for-trip/${tripId}`),
+  vehicle: (id: string) => request<{ vehicle: Vehicle; uses: VehicleUse[] }>(`/vehicles/${id}`),
+  createVehicle: (input: Partial<Vehicle>) => request<Vehicle>("/vehicles", { method: "POST", body: body(input) }),
+  updateVehicle: (id: string, input: Partial<Vehicle>) => request<Vehicle>(`/vehicles/${id}`, { method: "PATCH", body: body(input) }),
 };

@@ -1,3 +1,5 @@
+import type { TravelDetails, TravelMode } from "./travel";
+
 export type Role = "owner" | "participant" | "follower";
 
 export const ROLE_LABELS: Record<Role, string> = {
@@ -71,18 +73,79 @@ export interface ItineraryItem {
   endDay: string | null;
   endTime: string | null;
   location: string | null;
+  mode: TravelMode | null;
+  fromPlace: string | null;
+  toPlace: string | null;
+  details: TravelDetails | null;
+  costMinor: number | null;
+  costCurrency: string | null;
+  paid: boolean;
   url: string | null;
   confirmation: string | null;
   notes: string | null;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+  /** Present when details.vehicleId points at a known vehicle. */
+  vehicle?: VehicleSummary | null;
 }
 
 export type ItineraryInput = Pick<
   ItineraryItem,
-  "type" | "title" | "day" | "startTime" | "endDay" | "endTime" | "location" | "url" | "confirmation" | "notes"
+  | "type"
+  | "title"
+  | "day"
+  | "startTime"
+  | "endDay"
+  | "endTime"
+  | "location"
+  | "mode"
+  | "fromPlace"
+  | "toPlace"
+  | "details"
+  | "costMinor"
+  | "costCurrency"
+  | "paid"
+  | "url"
+  | "confirmation"
+  | "notes"
 >;
+
+export type VehicleKind = "car" | "campervan" | "motorbike" | "bike" | "other";
+
+export const VEHICLE_KINDS: Record<VehicleKind, string> = {
+  car: "Car",
+  campervan: "Campervan",
+  motorbike: "Motorbike",
+  bike: "Bike",
+  other: "Other",
+};
+
+export interface VehicleSummary {
+  id: string;
+  name: string;
+  kind: VehicleKind;
+  powertrain: string | null;
+  ownerEmail: string;
+}
+
+export interface Vehicle extends VehicleSummary {
+  rego: string | null;
+  notes: string | null;
+  archived: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VehicleUse {
+  itemId: string;
+  tripId: string;
+  tripName: string;
+  day: string;
+  title: string;
+  mode: TravelMode | null;
+  distanceKm: number | null;
+}
 
 /** Sort order within a day: timed items by time, then untimed items in the order they were added. */
 export function compareItems(a: ItineraryItem, b: ItineraryItem): number {

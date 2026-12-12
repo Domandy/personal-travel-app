@@ -1,5 +1,7 @@
 import { HTTPException } from "hono/http-exception";
 import { isTripColor } from "../shared/palette";
+import { cleanDetails, isTravelMode, type TravelMode } from "../shared/travel";
+import { isCurrency, toMinor } from "../shared/money";
 import type { ItineraryInput, Role, TripInput } from "../shared/types";
 
 const bad = (message: string) => new HTTPException(400, { message });
@@ -112,6 +114,26 @@ export function parseItineraryItem(body: unknown, partial: boolean): Partial<Iti
   if ("endTime" in b) out.endTime = optionalTime(b.endTime, "End time");
   if ("endDay" in b) out.endDay = optionalDate(b.endDay, "End day");
   if ("location" in b) out.location = optionalString(b.location, "Location", 300);
+  if ("mode" in b) {
+    if (b.mode != null && b.mode !== "" && !isTravelMode(b.mode)) throw bad("Unknown travel mode");
+    out.mode = (b.mode || null) as TravelMode | null;
+  }
+  if ("fromPlace" in b) out.fromPlace = optionalString(b.fromPlace, "From", 200);
+  if ("toPlace" in b) out.toPlace = optionalString(b.toPlace, "To", 200);
+  if ("cost" in b || "costCurrency" in b) {
+    const raw = b.cost;
+    if (raw === null || raw === undefined || raw === "") {
+      out.costMinor = null;
+      out.costCurrency = null;
+    } else {
+      const amount = Number(raw);
+      if (!Number.isFinite(amount) || amount < 0 || amount > 10_000_000) throw bad("Cost must be a positive amount");
+      if (!isCurrency(b.costCurrency)) throw bad("Pick a currency for the cost");
+      out.costCurrency = b.costCurrency;
+      out.costMinor = toMinor(amount, b.costCurrency);
+    }
+  }
+  if ("paid" in b) out.paid = !!b.paid;
   if ("url" in b) out.url = optionalUrl(b.url);
   if ("confirmation" in b) out.confirmation = optionalString(b.confirmation, "Booking reference", 100);
   if ("notes" in b) out.notes = optionalString(b.notes, "Notes", 5000);
@@ -149,4 +171,15 @@ export function parsePackingItem(body: unknown, partial: boolean) {
   }
   if ("packed" in b) out.packed = !!b.packed;
   return out;
+}
+
+/** Validates details against the mode. Only travel plans carry a mode and details. */
+export function resolveTravel(type: string, mode: TravelMode | null | undefined, details: unknown) {
+  if (type !== "travel") return { mode: null, details: null };
+  const m: TravelMode = mode ?? "other";
+  try {
+    return { mode: m, details: cleanDetails(m, details) };
+  } catch (e) {
+    throw bad((e as Error).message);
+  }
 }

@@ -8,6 +8,7 @@ import { Layout } from "./components/Layout";
 import { Home } from "./pages/Home";
 import { NewTrip } from "./pages/NewTrip";
 import { Profile } from "./pages/Profile";
+import { Vehicles, VehicleDetail } from "./pages/Vehicles";
 import { TripLayout } from "./pages/trip/TripLayout";
 import { Packing } from "./pages/trip/Packing";
 import { Itinerary } from "./pages/trip/Itinerary";
@@ -32,6 +33,8 @@ const router = createBrowserRouter([
       { index: true, element: <Home /> },
       { path: "trips/new", element: <NewTrip /> },
       { path: "profile", element: <Profile /> },
+      { path: "vehicles", element: <Vehicles /> },
+      { path: "vehicles/:vehicleId", element: <VehicleDetail /> },
       {
         path: "trips/:tripId",
         element: <TripLayout />,

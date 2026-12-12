@@ -1,6 +1,9 @@
 import { Link } from "react-router";
 import { ITINERARY_TYPE_META, type ItineraryItem } from "../../shared/types";
 import { formatDay, formatTime } from "../lib/dates";
+import { POWERTRAIN_LABELS, TRAVEL_MODES, activeFields, routeUrl } from "../../shared/travel";
+import { formatMoney } from "../../shared/money";
+import { TravelIcon } from "./TravelIcon";
 
 const TYPE_COLORS: Record<ItineraryItem["type"], string> = {
   travel: "text-[#2F6F8F]",
@@ -29,6 +32,39 @@ function timeLabel(item: ItineraryItem, onDay?: string) {
   return end ? `${formatTime(item.startTime)} – ${end}${endDay}` : formatTime(item.startTime);
 }
 
+function routeLine(item: ItineraryItem) {
+  if (!item.mode || (!item.fromPlace && !item.toPlace)) return null;
+  return `${item.fromPlace ?? "?"} → ${item.toPlace ?? "?"}`;
+}
+
+/** Mode-specific details as label/value pairs, in the order they are defined. */
+function detailPairs(item: ItineraryItem): [string, string, boolean][] {
+  if (!item.mode || !item.details) return [];
+  const pairs: [string, string, boolean][] = [];
+  for (const f of activeFields(item.mode, item.details)) {
+    const v = item.details[f.key];
+    if (v === undefined || v === "") continue;
+    if (f.kind === "vehicle") {
+      if (item.vehicle) pairs.push([f.label, item.vehicle.name, false]);
+      continue;
+    }
+    const text =
+      f.kind === "select" ? (f.options!.find((o) => o.value === v)?.label ?? String(v)) : f.kind === "toggle" ? "Yes" : f.unit ? `${v} ${f.unit}` : String(v);
+    pairs.push([f.label, text, !!f.mono || f.kind === "number"]);
+  }
+  return pairs;
+}
+
+export function CostStamp({ item }: { item: ItineraryItem }) {
+  if (item.costMinor == null || !item.costCurrency) return null;
+  return (
+    <span className="inline-flex items-center gap-2 font-mono text-sm">
+      {formatMoney(item.costMinor, item.costCurrency)}
+      <span className={`stamp ${item.paid ? "text-ok" : "text-warn"}`}>{item.paid ? "Paid" : "To pay"}</span>
+    </span>
+  );
+}
+
 /** Compact row for the whole-trip list. */
 export function ItemRow({ item, to }: { item: ItineraryItem; to: string }) {
   return (
@@ -38,10 +74,17 @@ export function ItemRow({ item, to }: { item: ItineraryItem; to: string }) {
       </span>
       <span className="min-w-0">
         <span className="flex items-start justify-between gap-2">
-          <span className="font-medium leading-snug">{item.title}</span>
+          <span className="flex min-w-0 items-start gap-2 font-medium leading-snug">
+            {item.mode && <TravelIcon mode={item.mode} className="mt-0.5 h-4 w-4 shrink-0 text-[#2F6F8F]" />}
+            <span>{item.title}</span>
+          </span>
           <TypeStamp type={item.type} />
         </span>
-        {item.location && <span className="block truncate text-sm text-muted">{item.location}</span>}
+        {routeLine(item) ? (
+          <span className="block truncate font-mono text-xs text-muted">{routeLine(item)}</span>
+        ) : (
+          item.location && <span className="block truncate text-sm text-muted">{item.location}</span>
+        )}
       </span>
     </Link>
   );
@@ -56,19 +99,57 @@ export function ItemCard({ item, editTo, onDay }: { item: ItineraryItem; editTo?
         <p className="font-mono text-sm">{timeLabel(item, onDay)}</p>
         <TypeStamp type={item.type} />
       </div>
-      <h3 className="mt-1 font-display text-xl leading-snug">{item.title}</h3>
+      <h3 className="mt-1 flex items-start gap-2 font-display text-xl leading-snug">
+        {item.mode && <TravelIcon mode={item.mode} className="mt-1 h-5 w-5 shrink-0 text-[#2F6F8F]" />}
+        <span>{item.title}</span>
+      </h3>
+      {item.mode && (item.fromPlace || item.toPlace) && (
+        <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg bg-paper/70 px-3 py-2">
+          <div className="min-w-0">
+            <p className="label">{TRAVEL_MODES[item.mode].fromLabel}</p>
+            <p className="truncate font-medium">{item.fromPlace ?? "—"}</p>
+          </div>
+          <span className="text-muted">→</span>
+          <div className="min-w-0 text-right">
+            <p className="label">{TRAVEL_MODES[item.mode].toLabel}</p>
+            <p className="truncate font-medium">{item.toPlace ?? "—"}</p>
+          </div>
+        </div>
+      )}
+      {detailPairs(item).length > 0 && (
+        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+          {detailPairs(item).map(([label, value, mono]) => (
+            <div key={label} className="min-w-0">
+              <dt className="label">{label}</dt>
+              <dd className={`truncate ${mono ? "font-mono text-sm" : ""}`}>{value}</dd>
+            </div>
+          ))}
+          {item.vehicle?.powertrain && !item.details?.powertrain && (
+            <div>
+              <dt className="label">Power</dt>
+              <dd>{POWERTRAIN_LABELS[item.vehicle.powertrain]}</dd>
+            </div>
+          )}
+        </dl>
+      )}
       {item.location && (
         <a href={maps!} target="_blank" rel="noreferrer" className="mt-1 block text-sm text-muted underline decoration-rule underline-offset-4">
           {item.location}
         </a>
       )}
       {item.notes && <p className="mt-3 whitespace-pre-wrap text-[0.95rem]">{item.notes}</p>}
-      {(item.confirmation || item.url || editTo) && (
+      {(item.confirmation || item.url || editTo || item.costMinor != null || (item.mode && item.fromPlace && item.toPlace)) && (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t-[1.5px] border-dashed border-rule pt-3">
           {item.confirmation && (
             <span className="font-mono text-xs">
               <span className="label">Ref</span> {item.confirmation}
             </span>
+          )}
+          <CostStamp item={item} />
+          {item.mode && item.fromPlace && item.toPlace && ["car", "bike", "walk", "bus"].includes(item.mode) && (
+            <a href={routeUrl(item.fromPlace, item.toPlace, item.mode)} target="_blank" rel="noreferrer" className="label underline underline-offset-4">
+              Route ↗
+            </a>
           )}
           {item.url && (
             <a href={item.url} target="_blank" rel="noreferrer" className="label underline underline-offset-4">
