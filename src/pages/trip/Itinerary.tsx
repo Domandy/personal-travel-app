@@ -174,14 +174,7 @@ export function Itinerary() {
                       {pad(n)}
                     </span>
                   )}
-                  <span className="mt-2 block rotate-180 text-sm font-extrabold uppercase tracking-[0.12em] [writing-mode:vertical-rl]">
-                    <span className="sm:hidden">
-                      {formatWeekday(day).slice(0, 3)}
-                    </span>
-                    <span className="hidden sm:inline">
-                      {formatWeekday(day)}
-                    </span>
-                  </span>
+                  <span className="mt-1 text-sm font-extrabold uppercase tracking-[0.12em]">{formatWeekday(day).slice(0, 3)}</span>
                   <span className="mt-2 text-center font-mono text-xs font-bold leading-tight tabular-nums">
                     {formatDay(day)}
                   </span>
