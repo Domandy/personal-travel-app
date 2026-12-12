@@ -1,0 +1,19 @@
+export interface Env {
+  DB: D1Database;
+  ASSETS: Fetcher;
+  APP_ENV: "development" | "uat" | "production";
+  /** e.g. myteam.cloudflareaccess.com */
+  ACCESS_TEAM_DOMAIN: string;
+  /** Audience tag of the Cloudflare Access application. */
+  ACCESS_AUD: string;
+  /** Comma-separated emails allowed to create trips (secret). */
+  OWNER_EMAILS?: string;
+  /** Local development only: who you are signed in as. */
+  DEV_USER_EMAIL?: string;
+}
+
+export interface Vars {
+  email: string;
+}
+
+export type AppEnv = { Bindings: Env; Variables: Vars };

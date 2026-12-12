@@ -1,0 +1,63 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "personal-travel-app-dev",
+  "account_id": "6511e9f617813e530a3b7df489ab9cbf",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": { "enabled": true },
+  // Every request must pass Cloudflare Access, so no unprotected preview URLs.
+  "workers_dev": true,
+  "preview_urls": false,
+  // Local development. Sign-in is faked with DEV_USER_EMAIL (see .dev.vars.example).
+  "vars": {
+    "APP_ENV": "development",
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": ""
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "personal-travel-app-dev",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "env": {
+    "uat": {
+      "name": "personal-travel-app-uat",
+      "vars": {
+        "APP_ENV": "uat",
+        "ACCESS_TEAM_DOMAIN": "twilight-limit-bfbd.cloudflareaccess.com",
+        "ACCESS_AUD": "1652ae37c44cf8a28105f0f02336adbcf43d638645f8acfeaed3a00e7beb2fc6"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "personal-travel-app-uat",
+          "database_id": "3fd6fc37-985a-4416-8734-df96129c3f17",
+          "migrations_dir": "migrations"
+        }
+      ]
+    },
+    "production": {
+      "name": "personal-travel-app",
+      "vars": {
+        "APP_ENV": "production",
+        "ACCESS_TEAM_DOMAIN": "twilight-limit-bfbd.cloudflareaccess.com",
+        "ACCESS_AUD": "4b226cdcbcc53a92e2a397f6f785d5719724905fe2ad1c243f6822f847ae7410"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "personal-travel-app",
+          "database_id": "f46627f1-39ad-4c03-b9d1-dd2ea963a072",
+          "migrations_dir": "migrations"
+        }
+      ]
+    }
+  }
+}

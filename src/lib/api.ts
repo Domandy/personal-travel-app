@@ -1,0 +1,45 @@
+import type { Me, Member, Role, TripInput, TripWithRole } from "../../shared/types";
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    ...init,
+    headers: { "content-type": "application/json", ...init?.headers },
+    credentials: "same-origin",
+  });
+  const data = res.headers.get("content-type")?.includes("json") ? await res.json() : null;
+  if (!res.ok) throw new ApiError(res.status, (data as { error?: string } | null)?.error ?? `Request failed (${res.status})`);
+  return data as T;
+}
+
+const body = (v: unknown) => JSON.stringify(v);
+
+export const api = {
+  me: () => request<Me>("/me"),
+  updateMe: (name: string) => request<Me>("/me", { method: "PATCH", body: body({ name }) }),
+
+  trips: () => request<TripWithRole[]>("/trips"),
+  trip: (id: string) => request<TripWithRole>(`/trips/${id}`),
+  createTrip: (input: Partial<TripInput>) => request<TripWithRole>("/trips", { method: "POST", body: body(input) }),
+  updateTrip: (id: string, input: Partial<TripInput>) =>
+    request<TripWithRole>(`/trips/${id}`, { method: "PATCH", body: body(input) }),
+  archiveTrip: (id: string, archived: boolean) =>
+    request(`/trips/${id}/archive`, { method: "POST", body: body({ archived }) }),
+  deleteTrip: (id: string) => request(`/trips/${id}`, { method: "DELETE" }),
+
+  members: (tripId: string) => request<Member[]>(`/trips/${tripId}/members`),
+  invite: (tripId: string, email: string, role: Role) =>
+    request<Member[]>(`/trips/${tripId}/members`, { method: "POST", body: body({ email, role }) }),
+  setRole: (tripId: string, email: string, role: Role) =>
+    request<Member[]>(`/trips/${tripId}/members/${encodeURIComponent(email)}`, { method: "PATCH", body: body({ role }) }),
+  removeMember: (tripId: string, email: string) =>
+    request(`/trips/${tripId}/members/${encodeURIComponent(email)}`, { method: "DELETE" }),
+};
