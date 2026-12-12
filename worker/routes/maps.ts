@@ -9,6 +9,7 @@ import type { ChargerResult, PlaceResult, PlaceSuggestion, RouteResult } from ".
  * otherwise OpenRouteService (free, weaker on Australian street addresses).
  */
 const GOOGLE_PLACES = "https://places.googleapis.com/v1";
+const GOOGLE_TILES = "https://tile.googleapis.com";
 const GOOGLE_ROUTES = "https://routes.googleapis.com/directions/v2:computeRoutes";
 // api.openrouteservice.org was shut down in Nov 2026; HeiGIT hosts the same APIs here.
 const ORS_GEOCODE = "https://api.heigit.org/pelias/v1";
@@ -37,11 +38,30 @@ async function fail(what: string, res: Response, message: string): Promise<never
   throw new HTTPException(502, { message });
 }
 
+// Map Tiles API session tokens last about two weeks; keep one per isolate.
+let tileSession: { token: string; expires: number } | null = null;
+async function tilesToken(key: string): Promise<string> {
+  if (tileSession && tileSession.expires > Date.now() + 3600_000) return tileSession.token;
+  const res = await fetch(`${GOOGLE_TILES}/v1/createSession?key=${key}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ mapType: "roadmap", language: "en-AU", region: "AU", scale: "scaleFactor2x", highDpi: true }),
+  });
+  if (!res.ok) await fail("map tiles session", res, "The map isn't responding");
+  const d = (await res.json()) as { session: string; expiry?: string };
+  tileSession = { token: d.session, expires: d.expiry ? Number(d.expiry) * 1000 : Date.now() + 86400_000 };
+  return d.session;
+}
+
 const session = (s: string | undefined) => (s && /^[\w-]{8,64}$/.test(s) ? s : undefined);
 
 export const mapRoutes = new Hono<AppEnv>()
   .get("/status", (c) =>
-    c.json({ enabled: !!(c.env.GOOGLE_MAPS_API_KEY || c.env.ORS_API_KEY), chargers: !!c.env.GOOGLE_MAPS_API_KEY }),
+    c.json({
+      enabled: !!(c.env.GOOGLE_MAPS_API_KEY || c.env.ORS_API_KEY),
+      chargers: !!c.env.GOOGLE_MAPS_API_KEY,
+      tiles: c.env.GOOGLE_MAPS_API_KEY ? "google" : "osm",
+    }),
   )
 
   .get("/places", async (c) => {
@@ -98,6 +118,50 @@ export const mapRoutes = new Hono<AppEnv>()
       lat: f.geometry.coordinates[1],
     }));
     return c.json(places);
+  })
+
+  // Google roadmap tiles, proxied so the key stays on the server.
+  .get("/tiles/:z/:x/:y", async (c) => {
+    const p = provider(c.env);
+    if (p.kind !== "google") throw new HTTPException(404, { message: "Not found" });
+    const [z, x, y] = ["z", "x", "y"].map((k) => Number(c.req.param(k)));
+    if (![z, x, y].every(Number.isInteger) || z < 0 || z > 22 || x < 0 || y < 0 || x >= 2 ** z || y >= 2 ** z) {
+      throw new HTTPException(400, { message: "Bad tile" });
+    }
+    const get = async () => fetch(`${GOOGLE_TILES}/v1/2dtiles/${z}/${x}/${y}?session=${await tilesToken(p.key)}&key=${p.key}`);
+    let res = await get();
+    if (res.status === 401 || res.status === 403) {
+      tileSession = null;
+      res = await get();
+    }
+    if (!res.ok) await fail("map tile", res, "The map isn't responding");
+    return new Response(res.body, {
+      headers: { "content-type": res.headers.get("content-type") ?? "image/png", "cache-control": "private, max-age=86400" },
+    });
+  })
+
+  // Copyright text Google requires next to its tiles, for the visible area.
+  .get("/tiles-attribution", async (c) => {
+    const p = provider(c.env);
+    if (p.kind !== "google") return c.json({ copyright: "" });
+    const q = c.req.query();
+    const nums = [q.zoom, q.north, q.south, q.east, q.west].map(Number);
+    if (!nums.every(Number.isFinite)) throw new HTTPException(400, { message: "Bad viewport" });
+    const [zoom, north, south, east, west] = nums;
+    const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
+    const params = new URLSearchParams({
+      session: await tilesToken(p.key),
+      key: p.key,
+      zoom: String(Math.round(zoom)),
+      north: String(clamp(north, 89.9)),
+      south: String(clamp(south, 89.9)),
+      east: String(clamp(east, 179.9)),
+      west: String(clamp(west, 179.9)),
+    });
+    const res = await fetch(`${GOOGLE_TILES}/tile/v1/viewport?${params}`);
+    if (!res.ok) return c.json({ copyright: "Map data ©Google" });
+    const d = (await res.json()) as { copyright?: string };
+    return c.json({ copyright: d.copyright ?? "" });
   })
 
   // Coordinates for a Google suggestion. Ends the billing session started by /places.

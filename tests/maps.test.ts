@@ -125,6 +125,27 @@ describe("maps proxy", () => {
     expect(res.status).toBe(501);
   });
 
+  it("proxies Google map tiles with a cached session", async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      url.includes("createSession")
+        ? Response.json({ session: "sess-1", expiry: String(Math.floor(Date.now() / 1000) + 86400 * 14) })
+        : new Response("PNG", { headers: { "content-type": "image/png" } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await mapRoutes.request("/tiles/5/28/19", {}, google);
+    expect(res.headers.get("content-type")).toBe("image/png");
+    expect(await res.text()).toBe("PNG");
+    await mapRoutes.request("/tiles/5/28/20", {}, google);
+    const urls = fetchMock.mock.calls.map((c) => String((c as unknown[])[0]));
+    expect(urls.filter((u) => u.includes("createSession"))).toHaveLength(1);
+    expect(urls[1]).toBe("https://tile.googleapis.com/v1/2dtiles/5/28/19?session=sess-1&key=g-key");
+  });
+
+  it("rejects tiles outside the grid", async () => {
+    const res = await mapRoutes.request("/tiles/2/9/1", {}, google);
+    expect(res.status).toBe(400);
+  });
+
   it("says maps aren't set up without a key", async () => {
     const res = await mapRoutes.request("/places?q=rome", {}, {} as never);
     expect(res.status).toBe(503);

@@ -68,10 +68,12 @@ export const api = {
   createVehicle: (input: Partial<Vehicle>) => request<Vehicle>("/vehicles", { method: "POST", body: body(input) }),
   updateVehicle: (id: string, input: Partial<Vehicle>) => request<Vehicle>(`/vehicles/${id}`, { method: "PATCH", body: body(input) }),
 
-  mapsStatus: () => request<{ enabled: boolean; chargers?: boolean }>("/maps/status"),
+  mapsStatus: () => request<{ enabled: boolean; chargers?: boolean; tiles?: "google" | "osm" }>("/maps/status"),
   places: (q: string, session: string, near?: { lat: number; lng: number }) =>
     request<PlaceSuggestion[]>(`/maps/places?q=${encodeURIComponent(q)}&session=${session}${near ? `&near=${near.lat},${near.lng}` : ""}`),
   place: (id: string, session: string) => request<PlaceResult>(`/maps/place/${encodeURIComponent(id)}?session=${session}`),
+  tilesAttribution: (v: { zoom: number; north: number; south: number; east: number; west: number }) =>
+    request<{ copyright: string }>(`/maps/tiles-attribution?${new URLSearchParams(Object.entries(v).map(([k, n]) => [k, n.toFixed(4)]))}`),
   chargers: (polyline: string) => request<ChargerResult[]>("/maps/chargers", { method: "POST", body: JSON.stringify({ polyline }) }),
   route: (p: { fromLat: number; fromLng: number; toLat: number; toLng: number; mode: string; polyline?: 1 }) =>
     request<RouteResult>(`/maps/route?${new URLSearchParams(Object.entries(p).map(([k, v]) => [k, String(v)]))}`),

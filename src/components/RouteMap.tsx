@@ -5,6 +5,7 @@ import "leaflet/dist/leaflet.css";
 import { decodePolyline } from "../../shared/polyline";
 import type { ChargerResult } from "../../shared/types";
 import { api } from "../lib/api";
+import { useMapsStatus } from "./PlaceInput";
 
 export interface RouteMapProps {
   from: { lat: number; lng: number };
@@ -14,8 +15,9 @@ export interface RouteMapProps {
   ev?: boolean;
 }
 
-const TILES = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
-const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+const GOOGLE_TILES = "/api/maps/tiles/{z}/{x}/{y}";
+const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const ROUTE = "#2F6F8F";
 
 const gmaps = (c: ChargerResult) =>
@@ -29,6 +31,7 @@ export default function RouteMap({ from, to, mode, ev }: RouteMapProps) {
   const map = useRef<L.Map | null>(null);
   const chargerLayer = useRef<L.LayerGroup | null>(null);
   const [showChargers, setShowChargers] = useState(false);
+  const google = useMapsStatus()?.tiles === "google";
 
   const route = useQuery({
     queryKey: ["route-line", from.lat, from.lng, to.lat, to.lng, mode],
@@ -51,7 +54,6 @@ export default function RouteMap({ from, to, mode, ev }: RouteMapProps) {
     if (!el.current || map.current) return;
     const m = L.map(el.current, { scrollWheelZoom: false, attributionControl: true });
     m.attributionControl.setPrefix(false);
-    L.tileLayer(TILES, { attribution: ATTRIBUTION, subdomains: "abcd", maxZoom: 19 }).addTo(m);
     m.fitBounds(L.latLngBounds([from.lat, from.lng], [to.lat, to.lng]), { padding: [24, 24] });
     map.current = m;
     chargerLayer.current = L.layerGroup().addTo(m);
@@ -61,6 +63,39 @@ export default function RouteMap({ from, to, mode, ev }: RouteMapProps) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Base map: Google tiles through our Worker when the key is set, else OpenStreetMap.
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const layer = google
+      ? L.tileLayer(GOOGLE_TILES, { maxZoom: 20 })
+      : L.tileLayer(OSM_TILES, { maxZoom: 19, attribution: OSM_ATTRIBUTION });
+    layer.addTo(m);
+    if (!google) return () => void layer.remove();
+    let timer: ReturnType<typeof setTimeout>;
+    const refresh = () => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        const b = m.getBounds();
+        const { copyright } = await api
+          .tilesAttribution({ zoom: m.getZoom(), north: b.getNorth(), south: b.getSouth(), east: b.getEast(), west: b.getWest() })
+          .catch(() => ({ copyright: "" }));
+        m.attributionControl.removeAttribution(current);
+        current = `Google${copyright ? ` · ${esc(copyright)}` : ""}`;
+        m.attributionControl.addAttribution(current);
+      }, 400);
+    };
+    let current = "Google";
+    m.on("moveend", refresh);
+    refresh();
+    return () => {
+      clearTimeout(timer);
+      m.off("moveend", refresh);
+      m.attributionControl.removeAttribution(current);
+      layer.remove();
+    };
+  }, [google]);
 
   // Route line and end points.
   useEffect(() => {
