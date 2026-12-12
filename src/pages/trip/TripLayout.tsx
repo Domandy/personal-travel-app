@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet } from "react-router";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { canManage } from "../../../shared/types";
 import { formatRange, tripCountdown } from "../../lib/dates";
 import { tripHex } from "../../components/TripCard";
@@ -7,6 +7,7 @@ import { useTrip } from "./useTrip";
 
 export function TripLayout() {
   const trip = useTrip();
+  const { pathname } = useLocation();
   if (trip.isPending) return <Loading label="Opening trip" />;
   if (trip.isError)
     return (
@@ -57,7 +58,7 @@ export function TripLayout() {
                 end={tab.end}
                 className={({ isActive }) =>
                   `inline-flex min-h-10 items-center rounded-full border-[1.5px] px-4 text-sm font-medium transition-colors ${
-                    isActive ? "border-ink bg-ink text-card" : "border-ink/25 hover:border-ink"
+                    isActive || (tab.end && /\/(day|itinerary)\//.test(pathname)) ? "border-ink bg-ink text-card" : "border-ink/25 hover:border-ink"
                   }`
                 }
               >

@@ -48,3 +48,32 @@ export const tripMembers = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.tripId, t.email] }), index("trip_members_email_idx").on(t.email)],
 );
+
+export const ITINERARY_TYPES = ["travel", "activity", "food", "stay", "note"] as const;
+
+/** One thing happening on one day of a trip. Times are local to the trip. */
+export const itineraryItems = sqliteTable(
+  "itinerary_items",
+  {
+    id: text("id").primaryKey(),
+    tripId: text("trip_id")
+      .notNull()
+      .references(() => trips.id, { onDelete: "cascade" }),
+    type: text("type", { enum: ITINERARY_TYPES }).notNull().default("activity"),
+    title: text("title").notNull(),
+    /** YYYY-MM-DD */
+    day: text("day").notNull(),
+    /** HH:MM, 24 hour. Null means "sometime that day". */
+    startTime: text("start_time"),
+    /** For things that finish on a later day, like an overnight flight. */
+    endDay: text("end_day"),
+    endTime: text("end_time"),
+    location: text("location"),
+    url: text("url"),
+    confirmation: text("confirmation"),
+    notes: text("notes"),
+    createdBy: text("created_by").notNull(),
+    ...timestamps,
+  },
+  (t) => [index("itinerary_trip_day_idx").on(t.tripId, t.day)],
+);

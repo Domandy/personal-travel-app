@@ -50,3 +50,45 @@ export type TripInput = Pick<Trip, "name" | "destination" | "startDate" | "endDa
 
 export const canEdit = (role: Role) => role === "owner" || role === "participant";
 export const canManage = (role: Role) => role === "owner";
+
+export type ItineraryType = "travel" | "activity" | "food" | "stay" | "note";
+
+export const ITINERARY_TYPE_META: Record<ItineraryType, { label: string; code: string }> = {
+  travel: { label: "Travel", code: "TRVL" },
+  activity: { label: "Activity", code: "DO" },
+  food: { label: "Food & drink", code: "EAT" },
+  stay: { label: "Stay", code: "STAY" },
+  note: { label: "Note", code: "NOTE" },
+};
+
+export interface ItineraryItem {
+  id: string;
+  tripId: string;
+  type: ItineraryType;
+  title: string;
+  day: string;
+  startTime: string | null;
+  endDay: string | null;
+  endTime: string | null;
+  location: string | null;
+  url: string | null;
+  confirmation: string | null;
+  notes: string | null;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ItineraryInput = Pick<
+  ItineraryItem,
+  "type" | "title" | "day" | "startTime" | "endDay" | "endTime" | "location" | "url" | "confirmation" | "notes"
+>;
+
+/** Sort order within a day: timed items by time, then untimed items in the order they were added. */
+export function compareItems(a: ItineraryItem, b: ItineraryItem): number {
+  if (a.day !== b.day) return a.day < b.day ? -1 : 1;
+  if (a.startTime && b.startTime && a.startTime !== b.startTime) return a.startTime < b.startTime ? -1 : 1;
+  if (a.startTime && !b.startTime) return 1;
+  if (!a.startTime && b.startTime) return -1;
+  return a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0;
+}

@@ -1,4 +1,4 @@
-import type { Me, Member, Role, TripInput, TripWithRole } from "../../shared/types";
+import type { ItineraryInput, ItineraryItem, Me, Member, Role, TripInput, TripWithRole } from "../../shared/types";
 
 export class ApiError extends Error {
   constructor(
@@ -42,4 +42,11 @@ export const api = {
     request<Member[]>(`/trips/${tripId}/members/${encodeURIComponent(email)}`, { method: "PATCH", body: body({ role }) }),
   removeMember: (tripId: string, email: string) =>
     request(`/trips/${tripId}/members/${encodeURIComponent(email)}`, { method: "DELETE" }),
+
+  itinerary: (tripId: string) => request<ItineraryItem[]>(`/trips/${tripId}/itinerary`),
+  addItem: (tripId: string, input: Partial<ItineraryInput>) =>
+    request<ItineraryItem>(`/trips/${tripId}/itinerary`, { method: "POST", body: body(input) }),
+  updateItem: (tripId: string, itemId: string, input: Partial<ItineraryInput>) =>
+    request<ItineraryItem>(`/trips/${tripId}/itinerary/${itemId}`, { method: "PATCH", body: body(input) }),
+  deleteItem: (tripId: string, itemId: string) => request(`/trips/${tripId}/itinerary/${itemId}`, { method: "DELETE" }),
 };

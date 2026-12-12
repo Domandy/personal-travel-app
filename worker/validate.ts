@@ -1,6 +1,6 @@
 import { HTTPException } from "hono/http-exception";
 import { isTripColor } from "../shared/palette";
-import type { Role, TripInput } from "../shared/types";
+import type { ItineraryInput, Role, TripInput } from "../shared/types";
 
 const bad = (message: string) => new HTTPException(400, { message });
 
@@ -67,4 +67,62 @@ export function parseRole(v: unknown, allowOwner = true): Role {
   const roles: Role[] = allowOwner ? ["owner", "participant", "follower"] : ["participant", "follower"];
   if (typeof v !== "string" || !roles.includes(v as Role)) throw bad("Unknown role");
   return v as Role;
+}
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const ITINERARY_TYPES = ["travel", "activity", "food", "stay", "note"] as const;
+
+function optionalTime(v: unknown, field: string): string | null {
+  const s = optionalString(v, field, 5);
+  if (s && !TIME.test(s)) throw bad(`${field} must be a time (HH:MM)`);
+  return s;
+}
+
+function optionalUrl(v: unknown): string | null {
+  const s = optionalString(v, "Link", 2000);
+  if (!s) return null;
+  try {
+    const u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`);
+    if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error();
+    return u.toString();
+  } catch {
+    throw bad("Link must be a web address");
+  }
+}
+
+export function parseItineraryItem(body: unknown, partial: boolean): Partial<ItineraryInput> {
+  if (!body || typeof body !== "object") throw bad("Expected a JSON object");
+  const b = body as Record<string, unknown>;
+  const out: Partial<ItineraryInput> = {};
+  if (!partial || "title" in b) {
+    const title = optionalString(b.title, "Title", 200);
+    if (!title) throw bad("Give it a title");
+    out.title = title;
+  }
+  if (!partial || "day" in b) {
+    const day = optionalDate(b.day, "Day");
+    if (!day) throw bad("Pick a day");
+    out.day = day;
+  }
+  if ("type" in b) {
+    if (!ITINERARY_TYPES.includes(b.type as ItineraryInput["type"])) throw bad("Unknown type");
+    out.type = b.type as ItineraryInput["type"];
+  }
+  if ("startTime" in b) out.startTime = optionalTime(b.startTime, "Start time");
+  if ("endTime" in b) out.endTime = optionalTime(b.endTime, "End time");
+  if ("endDay" in b) out.endDay = optionalDate(b.endDay, "End day");
+  if ("location" in b) out.location = optionalString(b.location, "Location", 300);
+  if ("url" in b) out.url = optionalUrl(b.url);
+  if ("confirmation" in b) out.confirmation = optionalString(b.confirmation, "Booking reference", 100);
+  if ("notes" in b) out.notes = optionalString(b.notes, "Notes", 5000);
+  return out;
+}
+
+/** End must not be before start once both are known. */
+export function checkItemOrder(i: { day: string; startTime: string | null; endDay: string | null; endTime: string | null }) {
+  const endDay = i.endDay ?? i.day;
+  if (endDay < i.day) throw bad("It can't finish before it starts");
+  if (endDay === i.day && i.startTime && i.endTime && i.endTime < i.startTime) {
+    throw bad("End time is before the start time. For overnight plans, set an end day.");
+  }
 }
