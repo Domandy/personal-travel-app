@@ -7,7 +7,9 @@ import type { PlaceResult, RouteResult } from "../../shared/types";
  * Thin proxy to OpenRouteService so the API key stays on the server.
  * Docs: https://openrouteservice.org/dev/#/api-docs
  */
-const ORS = "https://api.openrouteservice.org";
+// api.openrouteservice.org was shut down in Nov 2026; HeiGIT hosts the same APIs here.
+const GEOCODE = "https://api.heigit.org/pelias/v1";
+const DIRECTIONS = "https://api.heigit.org/openrouteservice/v2/directions";
 
 const PROFILES: Record<string, string> = {
   car: "driving-car",
@@ -34,10 +36,14 @@ export const mapRoutes = new Hono<AppEnv>()
       params.set("focus.point.lat", String(near[0]));
       params.set("focus.point.lon", String(near[1]));
     }
-    const res = await fetch(`${ORS}/geocode/autocomplete?${params}`, {
+    const res = await fetch(`${GEOCODE}/autocomplete?${params}`, {
+      headers: { Authorization: key(c.env), accept: "application/json" },
       cf: { cacheTtl: 86400, cacheEverything: true },
     } as RequestInit);
-    if (!res.ok) throw new HTTPException(502, { message: "Place search isn't responding" });
+    if (!res.ok) {
+      console.error("place search failed", res.status, (await res.text()).slice(0, 300));
+      throw new HTTPException(502, { message: "Place search isn't responding" });
+    }
     const data = (await res.json()) as {
       features?: { geometry: { coordinates: [number, number] }; properties: { label?: string; name?: string } }[];
     };
@@ -56,13 +62,16 @@ export const mapRoutes = new Hono<AppEnv>()
     if (!nums.every(Number.isFinite)) throw new HTTPException(400, { message: "Pick both places from the search first" });
     const [fromLat, fromLng, toLat, toLng] = nums;
     const profile = PROFILES[q.mode ?? "car"] ?? "driving-car";
-    const res = await fetch(`${ORS}/v2/directions/${profile}`, {
+    const res = await fetch(`${DIRECTIONS}/${profile}`, {
       method: "POST",
       headers: { Authorization: key(c.env), "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify({ coordinates: [[fromLng, fromLat], [toLng, toLat]], instructions: false }),
     });
     if (res.status === 404 || res.status === 400) throw new HTTPException(422, { message: "Couldn't find a route between those places" });
-    if (!res.ok) throw new HTTPException(502, { message: "Routing isn't responding" });
+    if (!res.ok) {
+      console.error("routing failed", res.status, (await res.text()).slice(0, 300));
+      throw new HTTPException(502, { message: "Routing isn't responding" });
+    }
     const data = (await res.json()) as { routes?: { summary?: { distance?: number; duration?: number } }[] };
     const s = data.routes?.[0]?.summary;
     if (!s?.distance) throw new HTTPException(422, { message: "Couldn't find a route between those places" });

@@ -15,7 +15,7 @@ describe("maps proxy", () => {
     vi.stubGlobal("fetch", fetchMock);
     const res = await mapRoutes.request("/places?q=cefalu", {}, env);
     expect(await res.json()).toEqual([{ name: "Cefalù", label: "Cefalù, Sicily, Italy", lat: 38.04, lng: 14.03 }]);
-    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain("/geocode/autocomplete?api_key=test-key&text=cefalu");
+    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain("https://api.heigit.org/pelias/v1/autocomplete?api_key=test-key&text=cefalu");
   });
 
   it("returns distance in km and duration in minutes, sending lng,lat pairs", async () => {
@@ -24,7 +24,7 @@ describe("maps proxy", () => {
     const res = await mapRoutes.request("/route?fromLat=38.1&fromLng=13.3&toLat=38.0&toLng=14.0&mode=car", {}, env);
     expect(await res.json()).toEqual({ distanceKm: 70.4, durationMin: 65 });
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toContain("/v2/directions/driving-car");
+    expect(url).toContain("https://api.heigit.org/openrouteservice/v2/directions/driving-car");
     expect(JSON.parse(String(init.body)).coordinates).toEqual([[13.3, 38.1], [14.0, 38.0]]);
   });
 
