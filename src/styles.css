@@ -1,36 +1,51 @@
 @import "tailwindcss";
-@import "@fontsource/space-grotesk/400.css";
-@import "@fontsource/space-grotesk/500.css";
-@import "@fontsource/space-grotesk/700.css";
-@import "@fontsource/ibm-plex-mono/400.css";
-@import "@fontsource/ibm-plex-mono/500.css";
-@import "@fontsource/fraunces/600.css";
-@import "@fontsource/fraunces/600-italic.css";
+@import "@fontsource-variable/figtree";
 
 /*
- * Trip Log design tokens: retro minimalist.
- * Warm paper, ink-dark lines, one sunset accent. Hard offset shadows instead
- * of blur, monospace for anything that's data (dates, times, codes).
+ * Trip Log design tokens: "Sunny Sketchbook".
+ * Light and playful: white cards on a warm off-white, colour-blocked trip
+ * cards with flat landscape scenes, greens / oranges / pale yellow leading,
+ * lilac used sparingly. Charcoal for text and primary actions so colour is
+ * left for content.
  */
 @theme {
-  --color-paper: #f3ecdd;
-  --color-card: #fbf7ee;
-  --color-ink: #1f1b16;
-  --color-muted: #6b6356;
-  --color-rule: #d9cfbb;
-  --color-accent: #e0623a;
-  --color-accent-ink: #b8461f;
-  --color-ok: #4f7a3a;
-  --color-warn: #c98a1b;
+  --color-paper: #f7f5f0;
+  --color-card: #ffffff;
+  --color-ink: #3f414e;
+  --color-muted: #6a6c7a;
+  --color-rule: #ececf0;
+  --color-line: #e6e6eb;
+  --color-line-strong: #d0d2da;
+  --color-soft: #f2f2f5;
+
+  /* Brand palette. */
+  --color-leaf: #7fb77e;
+  --color-forest: #2f6b4f;
+  --color-mint: #ddefd9;
+  --color-apricot: #ffc08f;
+  --color-tangerine: #ff9f5a;
+  --color-peach: #ffe3cf;
+  --color-butter: #fff0b3;
+  --color-cream: #fff3c4;
+  --color-lilac: #e4deff;
+  --color-lilac-ink: #3b3170;
+
+  /* Roles. */
+  --color-accent: #ff9f5a;
+  --color-accent-ink: #a2441a;
+  --color-ok: #2f6b4f;
+  --color-warn: #a2441a;
   --color-danger: #b23a2b;
 
-  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Fraunces", ui-serif, Georgia, serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Data (dates, times, codes) uses tabular figures rather than a monospace face. */
+  --font-mono: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
 
-  --shadow-hard: 3px 3px 0 0 var(--color-ink);
-  --shadow-hard-sm: 2px 2px 0 0 var(--color-ink);
-  --radius-card: 10px;
+  --shadow-soft: 0 1px 2px rgb(63 65 78 / 0.05), 0 6px 18px rgb(63 65 78 / 0.07);
+  --shadow-hard: var(--shadow-soft);
+  --shadow-hard-sm: 0 1px 2px rgb(63 65 78 / 0.06), 0 3px 8px rgb(63 65 78 / 0.06);
+  --radius-card: 16px;
 }
 
 @layer base {
@@ -42,31 +57,34 @@
   body {
     font-family: var(--font-sans);
     min-height: 100dvh;
-    /* Faint paper grain. */
-    background-image: radial-gradient(rgb(31 27 22 / 0.035) 1px, transparent 1px);
-    background-size: 4px 4px;
+  }
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+  .font-display {
+    font-weight: 800;
+    letter-spacing: -0.01em;
   }
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-ink);
     outline-offset: 2px;
   }
   ::selection {
-    background: var(--color-accent);
-    color: var(--color-card);
+    background: var(--color-cream);
+    color: var(--color-ink);
   }
 }
 
 @layer components {
   .card {
     background: var(--color-card);
-    border: 1.5px solid var(--color-ink);
     border-radius: var(--radius-card);
-    box-shadow: var(--shadow-hard);
+    box-shadow: var(--shadow-soft);
   }
   .label {
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    letter-spacing: 0.12em;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--color-muted);
   }
@@ -76,89 +94,89 @@
     justify-content: center;
     gap: 0.5rem;
     min-height: 2.75rem;
-    padding: 0 1.1rem;
-    border: 1.5px solid var(--color-ink);
+    padding: 0 1.15rem;
+    border: 0;
     border-radius: 999px;
-    font-weight: 500;
-    background: var(--color-card);
-    box-shadow: var(--shadow-hard-sm);
-    transition: transform 80ms ease, box-shadow 80ms ease;
+    font-weight: 700;
+    background: var(--color-soft);
+    color: var(--color-ink);
+    transition: transform 100ms ease, background-color 100ms ease;
   }
   .btn:active:not(:disabled) {
-    transform: translate(2px, 2px);
-    box-shadow: none;
+    transform: scale(0.97);
   }
   .btn:disabled {
     opacity: 0.5;
   }
   .btn-primary {
     background: var(--color-ink);
-    color: var(--color-card);
+    color: #fff;
   }
   .btn-accent {
-    background: var(--color-accent);
-    color: var(--color-ink);
+    background: var(--color-leaf);
+    color: #173d2a;
+    box-shadow: 0 6px 14px rgb(127 183 126 / 0.35);
   }
   .btn-ghost {
-    border-color: transparent;
-    box-shadow: none;
     background: transparent;
   }
   .btn-danger {
+    background: #fbe7e4;
     color: var(--color-danger);
-    border-color: var(--color-danger);
-    box-shadow: 2px 2px 0 0 var(--color-danger);
   }
   .field {
     width: 100%;
-    min-height: 2.75rem;
-    padding: 0.5rem 0.75rem;
-    border: 1.5px solid var(--color-ink);
-    border-radius: 8px;
-    background: var(--color-card);
+    min-height: 3rem;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    background: var(--color-soft);
     font-size: 1rem;
   }
   .field:focus {
     outline: none;
-    box-shadow: var(--shadow-hard-sm);
+    background: #fff;
+    border-color: var(--color-leaf);
+    box-shadow: 0 0 0 3px rgb(127 183 126 / 0.25);
   }
-  /* Ticket perforation between two halves of a card. */
+  /* A plain divider; kept under its old name so existing markup still works. */
   .perforation {
-    position: relative;
     height: 0;
-    border-top: 2px dashed var(--color-rule);
-    margin: 0 0.75rem;
+    border-top: 1px solid var(--color-rule);
+    margin: 0 1rem;
   }
-  .perforation::before,
-  .perforation::after {
-    content: "";
-    position: absolute;
-    top: -9px;
-    width: 16px;
-    height: 16px;
-    border-radius: 999px;
-    background: var(--color-paper);
-    border: 1.5px solid var(--color-ink);
-  }
-  .perforation::before {
-    left: -22px;
-    clip-path: inset(0 0 0 50%);
-  }
-  .perforation::after {
-    right: -22px;
-    clip-path: inset(0 50% 0 0);
-  }
-  /* Passport-stamp badge for roles and statuses. */
+  /* Pill badge for roles and statuses (was a passport stamp). */
   .stamp {
-    display: inline-block;
-    padding: 0.1rem 0.45rem;
-    border: 1.5px dashed currentColor;
-    border-radius: 4px;
-    font-family: var(--font-mono);
-    font-size: 0.625rem;
-    font-weight: 500;
-    letter-spacing: 0.12em;
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, currentColor 13%, white);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
-    transform: rotate(-2deg);
+    white-space: nowrap;
+  }
+  /* Labels on colour-tinted cards take the card's text colour. */
+  .tinted .label {
+    color: inherit;
+    opacity: 0.78;
+  }
+  /* Round tick box used on packing lists. */
+  .tick {
+    display: grid;
+    place-items: center;
+    width: 1.625rem;
+    height: 1.625rem;
+    flex-shrink: 0;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 2px var(--color-line-strong);
+    color: #fff;
+    transition: background-color 120ms ease;
+  }
+  .tick[data-on="true"] {
+    background: var(--color-leaf);
+    box-shadow: none;
   }
 }

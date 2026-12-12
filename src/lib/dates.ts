@@ -64,3 +64,36 @@ export function tripLength(start: string | null, end: string | null): number | n
   if (!start || !end) return null;
   return daysBetween(start, end) + 1;
 }
+
+export function addDays(d: string, n: number): string {
+  const date = parseDay(d);
+  date.setUTCDate(date.getUTCDate() + n);
+  return date.toISOString().slice(0, 10);
+}
+
+/** Every day of the trip, plus any days outside it that have plans. */
+export function tripDays(start: string | null, end: string | null, extra: string[] = []): string[] {
+  const days = new Set(extra);
+  if (start) {
+    const last = end ?? start;
+    for (let d = start; d <= last && days.size < 400; d = addDays(d, 1)) days.add(d);
+  }
+  return [...days].sort();
+}
+
+export const formatWeekday = (d: string) => fmt({ weekday: "long" }).format(parseDay(d));
+export const formatDayMonth = (d: string) => fmt({ day: "numeric", month: "long" }).format(parseDay(d));
+
+/** "14:30" -> "2:30 pm" or "14:30", following the device's preference. */
+export function formatTime(t: string): string {
+  const [h, m] = t.split(":").map(Number);
+  return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(
+    new Date(Date.UTC(2000, 0, 1, h, m)),
+  );
+}
+
+/** Day number within the trip, or null when the day is outside it. */
+export function dayNumber(day: string, start: string | null, end: string | null): number | null {
+  if (!start || day < start || (end && day > end)) return null;
+  return daysBetween(start, day) + 1;
+}

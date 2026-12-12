@@ -1,6 +1,10 @@
 import { HTTPException } from "hono/http-exception";
 import { isTripColor } from "../shared/palette";
-import type { Role, TripInput } from "../shared/types";
+import { isScene } from "../shared/scenes";
+import { cleanDetails, isTravelMode, type TravelMode } from "../shared/travel";
+import { isCurrency, toMinor } from "../shared/money";
+import type { ExpenseCategory } from "../shared/types";
+import type { ItineraryInput, Role, TripInput } from "../shared/types";
 
 const bad = (message: string) => new HTTPException(400, { message });
 
@@ -51,6 +55,10 @@ export function parseTrip(body: unknown, partial: boolean): Partial<TripInput> {
     if (!isTripColor(b.color)) throw bad("Unknown colour");
     out.color = b.color;
   }
+  if ("scene" in b) {
+    if (b.scene !== null && b.scene !== "" && !isScene(b.scene)) throw bad("Unknown scene");
+    out.scene = b.scene ? (b.scene as string) : null;
+  }
   return out;
 }
 
@@ -67,4 +75,134 @@ export function parseRole(v: unknown, allowOwner = true): Role {
   const roles: Role[] = allowOwner ? ["owner", "participant", "follower"] : ["participant", "follower"];
   if (typeof v !== "string" || !roles.includes(v as Role)) throw bad("Unknown role");
   return v as Role;
+}
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const ITINERARY_TYPES = ["travel", "activity", "food", "stay", "note"] as const;
+
+function optionalTime(v: unknown, field: string): string | null {
+  const s = optionalString(v, field, 5);
+  if (s && !TIME.test(s)) throw bad(`${field} must be a time (HH:MM)`);
+  return s;
+}
+
+function optionalUrl(v: unknown): string | null {
+  const s = optionalString(v, "Link", 2000);
+  if (!s) return null;
+  try {
+    const u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`);
+    if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error();
+    return u.toString();
+  } catch {
+    throw bad("Link must be a web address");
+  }
+}
+
+export function parseItineraryItem(body: unknown, partial: boolean): Partial<ItineraryInput> {
+  if (!body || typeof body !== "object") throw bad("Expected a JSON object");
+  const b = body as Record<string, unknown>;
+  const out: Partial<ItineraryInput> = {};
+  if (!partial || "title" in b) {
+    const title = optionalString(b.title, "Title", 200);
+    if (!title) throw bad("Give it a title");
+    out.title = title;
+  }
+  if (!partial || "day" in b) {
+    const day = optionalDate(b.day, "Day");
+    if (!day) throw bad("Pick a day");
+    out.day = day;
+  }
+  if ("type" in b) {
+    if (!ITINERARY_TYPES.includes(b.type as ItineraryInput["type"])) throw bad("Unknown type");
+    out.type = b.type as ItineraryInput["type"];
+  }
+  if ("startTime" in b) out.startTime = optionalTime(b.startTime, "Start time");
+  if ("endTime" in b) out.endTime = optionalTime(b.endTime, "End time");
+  if ("endDay" in b) out.endDay = optionalDate(b.endDay, "End day");
+  if ("location" in b) out.location = optionalString(b.location, "Location", 300);
+  if ("mode" in b) {
+    if (b.mode != null && b.mode !== "" && !isTravelMode(b.mode)) throw bad("Unknown travel mode");
+    out.mode = (b.mode || null) as TravelMode | null;
+  }
+  if ("fromPlace" in b) out.fromPlace = optionalString(b.fromPlace, "From", 200);
+  if ("toPlace" in b) out.toPlace = optionalString(b.toPlace, "To", 200);
+  for (const [key, lim] of [["fromLat", 90], ["toLat", 90], ["fromLng", 180], ["toLng", 180]] as const) {
+    if (!(key in b)) continue;
+    const v = b[key];
+    if (v === null || v === "" || v === undefined) out[key] = null;
+    else {
+      const n = Number(v);
+      if (!Number.isFinite(n) || Math.abs(n) > lim) throw bad("Invalid coordinates");
+      out[key] = n;
+    }
+  }
+  if ("url" in b) out.url = optionalUrl(b.url);
+  if ("confirmation" in b) out.confirmation = optionalString(b.confirmation, "Booking reference", 100);
+  if ("notes" in b) out.notes = optionalString(b.notes, "Notes", 5000);
+  return out;
+}
+
+/** End must not be before start once both are known. */
+export function checkItemOrder(i: { day: string; startTime: string | null; endDay: string | null; endTime: string | null }) {
+  const endDay = i.endDay ?? i.day;
+  if (endDay < i.day) throw bad("It can't finish before it starts");
+  if (endDay === i.day && i.startTime && i.endTime && i.endTime < i.startTime) {
+    throw bad("End time is before the start time. For overnight plans, set an end day.");
+  }
+}
+
+const PACKING_CATEGORY_KEYS = ["clothes", "toiletries", "tech", "documents", "health", "gear", "other"];
+
+export function parsePackingItem(body: unknown, partial: boolean) {
+  if (!body || typeof body !== "object") throw bad("Expected a JSON object");
+  const b = body as Record<string, unknown>;
+  const out: { name?: string; category?: string; quantity?: number; packed?: boolean } = {};
+  if (!partial || "name" in b) {
+    const name = optionalString(b.name, "Item", 120);
+    if (!name) throw bad("Name the item");
+    out.name = name;
+  }
+  if ("category" in b) {
+    if (typeof b.category !== "string" || !PACKING_CATEGORY_KEYS.includes(b.category)) throw bad("Unknown category");
+    out.category = b.category;
+  }
+  if ("quantity" in b) {
+    const q = Number(b.quantity);
+    if (!Number.isInteger(q) || q < 1 || q > 99) throw bad("Quantity must be between 1 and 99");
+    out.quantity = q;
+  }
+  if ("packed" in b) out.packed = !!b.packed;
+  return out;
+}
+
+/** Validates details against the mode. Only travel plans carry a mode and details. */
+export function resolveTravel(type: string, mode: TravelMode | null | undefined, details: unknown) {
+  if (type !== "travel") return { mode: null, details: null };
+  const m: TravelMode = mode ?? "other";
+  try {
+    return { mode: m, details: cleanDetails(m, details) };
+  } catch (e) {
+    throw bad((e as Error).message);
+  }
+}
+
+const EXPENSE_CATEGORY_KEYS = ["booking", "fuel", "charging", "tolls", "parking", "food", "other"];
+
+/** Validates the full list of costs for a plan. Empty amounts are skipped. */
+export function parseExpenses(raw: unknown) {
+  if (raw == null) return [];
+  if (!Array.isArray(raw)) throw bad("Costs must be a list");
+  if (raw.length > 50) throw bad("That's a lot of costs. Split the plan up?");
+  const out: { category: ExpenseCategory; label: string | null; amountMinor: number; currency: string; paid: boolean }[] = [];
+  for (const e of raw) {
+    if (!e || typeof e !== "object") throw bad("Invalid cost");
+    const x = e as Record<string, unknown>;
+    if (x.amount === "" || x.amount == null) continue;
+    const amount = Number(x.amount);
+    if (!Number.isFinite(amount) || amount < 0 || amount > 10_000_000) throw bad("Costs must be positive amounts");
+    if (!isCurrency(x.currency)) throw bad("Pick a currency for each cost");
+    const category = EXPENSE_CATEGORY_KEYS.includes(x.category as string) ? (x.category as ExpenseCategory) : "other";
+    out.push({ category, label: optionalString(x.label, "Cost label", 80), amountMinor: toMinor(amount, x.currency), currency: x.currency, paid: !!x.paid });
+  }
+  return out;
 }

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ROLE_HINTS, ROLE_LABELS, type Role } from "../../shared/types";
 
 export function RoleStamp({ role }: { role: Role }) {
-  const color = role === "owner" ? "text-accent-ink" : role === "participant" ? "text-ink" : "text-muted";
+  const color = role === "owner" ? "text-[#8a5a00]" : role === "participant" ? "text-forest" : "text-lilac-ink";
   return (
     <span className={`stamp ${color}`} title={ROLE_HINTS[role]}>
       {ROLE_LABELS[role]}
@@ -13,7 +13,7 @@ export function RoleStamp({ role }: { role: Role }) {
 export function Loading({ label = "Loading" }: { label?: string }) {
   return (
     <div className="flex items-center justify-center gap-3 py-16" role="status">
-      <span className="h-3 w-3 animate-ping rounded-full bg-accent" />
+      <span className="h-3 w-3 animate-ping rounded-full bg-leaf" />
       <span className="label">{label}…</span>
     </div>
   );
@@ -32,8 +32,8 @@ export function ErrorState({ error, action }: { error: unknown; action?: ReactNo
 
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="rounded-[10px] border-[1.5px] border-dashed border-ink/40 px-6 py-10 text-center">
-      <p className="font-display text-xl">{title}</p>
+    <div className="rounded-2xl bg-cream/70 px-6 py-10 text-center">
+      <p className="text-xl font-extrabold">{title}</p>
       {children && <div className="mt-2 text-muted">{children}</div>}
     </div>
   );
@@ -52,7 +52,7 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 export function FormError({ error }: { error: unknown }) {
   if (!error) return null;
   return (
-    <p className="rounded-md border-[1.5px] border-danger bg-danger/5 px-3 py-2 text-sm text-danger" role="alert">
+    <p className="rounded-xl bg-[#fbe7e4] px-3 py-2 text-sm font-medium text-danger" role="alert">
       {error instanceof Error ? error.message : String(error)}
     </p>
   );
