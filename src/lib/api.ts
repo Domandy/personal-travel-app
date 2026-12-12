@@ -1,4 +1,4 @@
-import type { PlaceResult, RouteResult, ExpenseInput, Vehicle, VehicleSummary, VehicleUse, PackingItem, PackingList, ItineraryInput, ItineraryItem, Me, Member, Role, TripInput, TripWithRole } from "../../shared/types";
+import type { PlaceResult, PlaceSuggestion, RouteResult, ExpenseInput, Vehicle, VehicleSummary, VehicleUse, PackingItem, PackingList, ItineraryInput, ItineraryItem, Me, Member, Role, TripInput, TripWithRole } from "../../shared/types";
 
 /** Costs are sent as decimal amounts; the server stores minor units. */
 export type ItemPayload = Partial<ItineraryInput> & { expenses?: ExpenseInput[] };
@@ -69,8 +69,9 @@ export const api = {
   updateVehicle: (id: string, input: Partial<Vehicle>) => request<Vehicle>(`/vehicles/${id}`, { method: "PATCH", body: body(input) }),
 
   mapsStatus: () => request<{ enabled: boolean }>("/maps/status"),
-  places: (q: string, near?: { lat: number; lng: number }) =>
-    request<PlaceResult[]>(`/maps/places?q=${encodeURIComponent(q)}${near ? `&near=${near.lat},${near.lng}` : ""}`),
+  places: (q: string, session: string, near?: { lat: number; lng: number }) =>
+    request<PlaceSuggestion[]>(`/maps/places?q=${encodeURIComponent(q)}&session=${session}${near ? `&near=${near.lat},${near.lng}` : ""}`),
+  place: (id: string, session: string) => request<PlaceResult>(`/maps/place/${encodeURIComponent(id)}?session=${session}`),
   route: (p: { fromLat: number; fromLng: number; toLat: number; toLng: number; mode: string }) =>
     request<RouteResult>(`/maps/route?${new URLSearchParams(Object.entries(p).map(([k, v]) => [k, String(v)]))}`),
 };

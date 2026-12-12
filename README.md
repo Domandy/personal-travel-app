@@ -44,4 +44,6 @@ Deploys apply pending migrations before the new code goes live.
 
 The workflow needs a `CLOUDFLARE_API_TOKEN` repository secret with Workers Scripts and D1 edit permissions.
 Each Worker also needs an `OWNER_EMAILS` secret (comma-separated emails allowed to create trips) and, for place search
-and automatic distances, an `ORS_API_KEY` secret from [OpenRouteService](https://openrouteservice.org/dev/#/signup). Store `ORS_API_KEY` as a GitHub repository secret and the Deploy workflow copies it onto the Worker.
+and automatic distances, a `GOOGLE_MAPS_API_KEY` (Google Cloud key with Places API (New) and Routes API enabled).
+`ORS_API_KEY` from [OpenRouteService](https://openrouteservice.org/dev/#/signup) is a free fallback used only when no Google key
+is set; it misses many Australian street addresses. Store these as GitHub repository secrets and the Deploy workflow copies them onto the Worker.

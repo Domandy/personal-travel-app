@@ -230,6 +230,15 @@ export interface PlaceResult {
   lng: number;
 }
 
+/** A search suggestion. Google suggestions carry an id and need a lookup for coordinates. */
+export interface PlaceSuggestion {
+  id?: string;
+  label: string;
+  name: string;
+  lat?: number;
+  lng?: number;
+}
+
 export interface RouteResult {
   distanceKm: number;
   durationMin: number;

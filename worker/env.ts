@@ -9,6 +9,7 @@ export interface Env {
   /** Comma-separated emails allowed to create trips (secret). */
   OWNER_EMAILS?: string;
   /** OpenRouteService key for place search and routing (secret). */
+  GOOGLE_MAPS_API_KEY?: string;
   ORS_API_KEY?: string;
   /** Local development only: who you are signed in as. */
   DEV_USER_EMAIL?: string;

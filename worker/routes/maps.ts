@@ -1,53 +1,95 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { AppEnv } from "../env";
-import type { PlaceResult, RouteResult } from "../../shared/types";
+import type { PlaceResult, PlaceSuggestion, RouteResult } from "../../shared/types";
 
 /*
- * Thin proxy to OpenRouteService so the API key stays on the server.
- * Docs: https://openrouteservice.org/dev/#/api-docs
+ * Thin proxy so map API keys stay on the server.
+ * Google Maps (Places API (New) + Routes API) when GOOGLE_MAPS_API_KEY is set,
+ * otherwise OpenRouteService (free, weaker on Australian street addresses).
  */
+const GOOGLE_PLACES = "https://places.googleapis.com/v1";
+const GOOGLE_ROUTES = "https://routes.googleapis.com/directions/v2:computeRoutes";
 // api.openrouteservice.org was shut down in Nov 2026; HeiGIT hosts the same APIs here.
-const GEOCODE = "https://api.heigit.org/pelias/v1";
-const DIRECTIONS = "https://api.heigit.org/openrouteservice/v2/directions";
+const ORS_GEOCODE = "https://api.heigit.org/pelias/v1";
+const ORS_DIRECTIONS = "https://api.heigit.org/openrouteservice/v2/directions";
 
-const PROFILES: Record<string, string> = {
+const ORS_PROFILES: Record<string, string> = {
   car: "driving-car",
   bus: "driving-car",
   bike: "cycling-regular",
   ebike: "cycling-electric",
   walk: "foot-hiking",
 };
+const GOOGLE_MODES: Record<string, string> = { car: "DRIVE", bus: "DRIVE", bike: "BICYCLE", ebike: "BICYCLE", walk: "WALK" };
 
-function key(env: AppEnv["Bindings"]) {
-  if (!env.ORS_API_KEY) throw new HTTPException(503, { message: "Maps aren't set up yet" });
-  return env.ORS_API_KEY;
+type Bindings = AppEnv["Bindings"];
+type Provider = { kind: "google"; key: string } | { kind: "ors"; key: string };
+
+function provider(env: Bindings): Provider {
+  if (env.GOOGLE_MAPS_API_KEY) return { kind: "google", key: env.GOOGLE_MAPS_API_KEY };
+  if (env.ORS_API_KEY) return { kind: "ors", key: env.ORS_API_KEY };
+  throw new HTTPException(503, { message: "Maps aren't set up yet" });
 }
 
+async function fail(what: string, res: Response, message: string): Promise<never> {
+  console.error(`${what} failed`, res.status, (await res.text()).slice(0, 300));
+  throw new HTTPException(502, { message });
+}
+
+const session = (s: string | undefined) => (s && /^[\w-]{8,64}$/.test(s) ? s : undefined);
+
 export const mapRoutes = new Hono<AppEnv>()
-  .get("/status", (c) => c.json({ enabled: !!c.env.ORS_API_KEY }))
+  .get("/status", (c) => c.json({ enabled: !!(c.env.GOOGLE_MAPS_API_KEY || c.env.ORS_API_KEY) }))
 
   .get("/places", async (c) => {
-    const text = (c.req.query("q") ?? "").trim();
+    const text = (c.req.query("q") ?? "").trim().slice(0, 120);
     if (text.length < 3) return c.json([]);
-    const params = new URLSearchParams({ api_key: key(c.env), text: text.slice(0, 120), size: "6" });
+    const p = provider(c.env);
     const near = c.req.query("near")?.split(",").map(Number);
-    if (near?.length === 2 && near.every(Number.isFinite)) {
-      params.set("focus.point.lat", String(near[0]));
-      params.set("focus.point.lon", String(near[1]));
+    const hasNear = near?.length === 2 && near.every(Number.isFinite);
+
+    if (p.kind === "google") {
+      const body: Record<string, unknown> = { input: text };
+      const token = session(c.req.query("session"));
+      if (token) body.sessionToken = token;
+      if (hasNear) body.locationBias = { circle: { center: { latitude: near![0], longitude: near![1] }, radius: 50000 } };
+      const res = await fetch(`${GOOGLE_PLACES}/places:autocomplete`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "X-Goog-Api-Key": p.key,
+          "X-Goog-FieldMask": "suggestions.placePrediction.placeId,suggestions.placePrediction.text.text,suggestions.placePrediction.structuredFormat",
+        },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) await fail("place search", res, "Place search isn't responding");
+      const data = (await res.json()) as {
+        suggestions?: { placePrediction?: { placeId: string; text?: { text: string }; structuredFormat?: { mainText?: { text: string } } } }[];
+      };
+      const out: PlaceSuggestion[] = (data.suggestions ?? [])
+        .flatMap((s) => (s.placePrediction ? [s.placePrediction] : []))
+        .map((pp) => {
+          const label = pp.text?.text ?? "";
+          return { id: pp.placeId, label, name: pp.structuredFormat?.mainText?.text ?? label };
+        });
+      return c.json(out);
     }
-    const res = await fetch(`${GEOCODE}/autocomplete?${params}`, {
-      headers: { Authorization: key(c.env), accept: "application/json" },
+
+    const params = new URLSearchParams({ api_key: p.key, text, size: "6" });
+    if (hasNear) {
+      params.set("focus.point.lat", String(near![0]));
+      params.set("focus.point.lon", String(near![1]));
+    }
+    const res = await fetch(`${ORS_GEOCODE}/autocomplete?${params}`, {
+      headers: { Authorization: p.key, accept: "application/json" },
       cf: { cacheTtl: 86400, cacheEverything: true },
     } as RequestInit);
-    if (!res.ok) {
-      console.error("place search failed", res.status, (await res.text()).slice(0, 300));
-      throw new HTTPException(502, { message: "Place search isn't responding" });
-    }
+    if (!res.ok) await fail("place search", res, "Place search isn't responding");
     const data = (await res.json()) as {
       features?: { geometry: { coordinates: [number, number] }; properties: { label?: string; name?: string } }[];
     };
-    const places: PlaceResult[] = (data.features ?? []).map((f) => ({
+    const places: PlaceSuggestion[] = (data.features ?? []).map((f) => ({
       label: f.properties.label ?? f.properties.name ?? "",
       name: f.properties.name ?? f.properties.label ?? "",
       lng: f.geometry.coordinates[0],
@@ -56,25 +98,70 @@ export const mapRoutes = new Hono<AppEnv>()
     return c.json(places);
   })
 
+  // Coordinates for a Google suggestion. Ends the billing session started by /places.
+  .get("/place/:id", async (c) => {
+    const p = provider(c.env);
+    if (p.kind !== "google") throw new HTTPException(404, { message: "Not found" });
+    const id = c.req.param("id");
+    if (!/^[\w-]{10,300}$/.test(id)) throw new HTTPException(400, { message: "Unknown place" });
+    const token = session(c.req.query("session"));
+    const res = await fetch(`${GOOGLE_PLACES}/places/${id}${token ? `?sessionToken=${token}` : ""}`, {
+      headers: { "X-Goog-Api-Key": p.key, "X-Goog-FieldMask": "location,formattedAddress,displayName" },
+    });
+    if (res.status === 404 || res.status === 400) throw new HTTPException(404, { message: "Couldn't find that place" });
+    if (!res.ok) await fail("place lookup", res, "Place search isn't responding");
+    const d = (await res.json()) as { location?: { latitude: number; longitude: number }; formattedAddress?: string; displayName?: { text?: string } };
+    if (!d.location) throw new HTTPException(404, { message: "Couldn't find that place" });
+    const out: PlaceResult = {
+      label: d.formattedAddress ?? d.displayName?.text ?? "",
+      name: d.displayName?.text ?? d.formattedAddress ?? "",
+      lat: d.location.latitude,
+      lng: d.location.longitude,
+    };
+    return c.json(out);
+  })
+
   .get("/route", async (c) => {
     const q = c.req.query();
     const nums = [q.fromLat, q.fromLng, q.toLat, q.toLng].map(Number);
     if (!nums.every(Number.isFinite)) throw new HTTPException(400, { message: "Pick both places from the search first" });
     const [fromLat, fromLng, toLat, toLng] = nums;
-    const profile = PROFILES[q.mode ?? "car"] ?? "driving-car";
-    const res = await fetch(`${DIRECTIONS}/${profile}`, {
+    const mode = q.mode ?? "car";
+    const p = provider(c.env);
+    const noRoute = () => new HTTPException(422, { message: "Couldn't find a route between those places" });
+
+    if (p.kind === "google") {
+      const res = await fetch(GOOGLE_ROUTES, {
+        method: "POST",
+        headers: { "content-type": "application/json", "X-Goog-Api-Key": p.key, "X-Goog-FieldMask": "routes.distanceMeters,routes.duration" },
+        body: JSON.stringify({
+          origin: { location: { latLng: { latitude: fromLat, longitude: fromLng } } },
+          destination: { location: { latLng: { latitude: toLat, longitude: toLng } } },
+          travelMode: GOOGLE_MODES[mode] ?? "DRIVE",
+          units: "METRIC",
+        }),
+      });
+      if (res.status === 400 || res.status === 404) throw noRoute();
+      if (!res.ok) await fail("routing", res, "Routing isn't responding");
+      const data = (await res.json()) as { routes?: { distanceMeters?: number; duration?: string }[] };
+      const r = data.routes?.[0];
+      if (!r?.distanceMeters) throw noRoute();
+      const seconds = parseFloat(r.duration ?? "0") || 0;
+      const out: RouteResult = { distanceKm: Math.round(r.distanceMeters / 100) / 10, durationMin: Math.round(seconds / 60) };
+      return c.json(out);
+    }
+
+    const profile = ORS_PROFILES[mode] ?? "driving-car";
+    const res = await fetch(`${ORS_DIRECTIONS}/${profile}`, {
       method: "POST",
-      headers: { Authorization: key(c.env), "content-type": "application/json", accept: "application/json" },
+      headers: { Authorization: p.key, "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify({ coordinates: [[fromLng, fromLat], [toLng, toLat]], instructions: false }),
     });
-    if (res.status === 404 || res.status === 400) throw new HTTPException(422, { message: "Couldn't find a route between those places" });
-    if (!res.ok) {
-      console.error("routing failed", res.status, (await res.text()).slice(0, 300));
-      throw new HTTPException(502, { message: "Routing isn't responding" });
-    }
+    if (res.status === 404 || res.status === 400) throw noRoute();
+    if (!res.ok) await fail("routing", res, "Routing isn't responding");
     const data = (await res.json()) as { routes?: { summary?: { distance?: number; duration?: number } }[] };
     const s = data.routes?.[0]?.summary;
-    if (!s?.distance) throw new HTTPException(422, { message: "Couldn't find a route between those places" });
+    if (!s?.distance) throw noRoute();
     const out: RouteResult = { distanceKm: Math.round(s.distance / 100) / 10, durationMin: Math.round((s.duration ?? 0) / 60) };
     return c.json(out);
   });
