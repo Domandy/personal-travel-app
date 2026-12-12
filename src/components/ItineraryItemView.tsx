@@ -61,42 +61,72 @@ function routeLine(item: ItineraryItem) {
   return `${item.fromPlace ?? "?"} → ${item.toPlace ?? "?"}`;
 }
 
-/** Mode-specific details as label/value pairs, in the order they are defined. */
-function detailPairs(item: ItineraryItem): [string, string, boolean][] {
-  if (item.type === "stay") {
-    const pairs = fieldPairs(STAY_FIELDS, item.details ?? {});
-    if (item.endDay && item.endDay !== item.day) {
-      pairs.unshift(["Check-out", `${formatDay(item.endDay)}${item.endTime ? ` ${formatTime(item.endTime)}` : ""}`, true]);
-    }
-    return pairs;
-  }
+type Pair = [key: string, label: string, value: string, mono: boolean];
+
+/** Shown elsewhere on the card (journey line, end points, chips), so left out of the tiles. */
+const SHOWN_ELSEWHERE = new Set(["distanceKm", "driveTime", "flightNumber", "departTerminal", "arriveTerminal", "source", "vehicleId", "hireCompany", "model", "powertrain"]);
+
+/** Mode-specific details as key/label/value tuples, in the order they are defined. */
+function detailPairs(item: ItineraryItem, all = false): Pair[] {
+  if (item.type === "stay") return fieldPairs(STAY_FIELDS, item.details ?? {});
   if (!item.mode || !item.details) return [];
-  const pairs: [string, string, boolean][] = [];
+  const pairs: Pair[] = [];
   for (const f of activeFields(item.mode, item.details)) {
     const v = item.details[f.key];
     if (v === undefined || v === "") continue;
     if (f.kind === "vehicle") continue;
-    if (f.key === "source" && v === "own") {
-      pairs.push([f.label, item.vehicle?.name ?? (item.mode === "bike" ? "Our bike" : "Our vehicle"), false]);
-      continue;
-    }
+    if (!all && SHOWN_ELSEWHERE.has(f.key)) continue;
     const text =
       f.kind === "select" ? (f.options!.find((o) => o.value === v)?.label ?? String(v)) : f.kind === "toggle" ? "Yes" : f.unit ? `${v} ${f.unit}` : String(v);
-    pairs.push([f.label, text, !!f.mono || f.kind === "number"]);
+    pairs.push([f.key, f.label, text, !!f.mono || f.kind === "number"]);
   }
   return pairs;
 }
 
-function fieldPairs(fields: DetailField[], details: Record<string, unknown>): [string, string, boolean][] {
-  const pairs: [string, string, boolean][] = [];
+function fieldPairs(fields: DetailField[], details: Record<string, unknown>): Pair[] {
+  const pairs: Pair[] = [];
   for (const f of fields) {
     const v = details[f.key];
     if (v === undefined || v === "" || v === null) continue;
     const text = f.kind === "select" ? (f.options!.find((o) => o.value === v)?.label ?? String(v)) : f.unit ? `${v} ${f.unit}` : String(v);
-    pairs.push([f.label, text, !!f.mono || f.kind === "number"]);
+    pairs.push([f.key, f.label, text, !!f.mono || f.kind === "number"]);
   }
   return pairs;
 }
+
+/** "1" -> "Terminal 1"; "T3" stays "T3". Flight times are local at each end, so no computed duration for planes. */
+const terminal = (v: unknown) => (v == null || v === "" ? null : /^\d/.test(String(v)) ? `Terminal ${v}` : String(v));
+
+/** "2h 05m" from start/end times when no duration was entered. */
+function durationLabel(item: ItineraryItem): string | null {
+  if (!item.startTime || !item.endTime) return null;
+  const [sh, sm] = item.startTime.split(":").map(Number);
+  const [eh, em] = item.endTime.split(":").map(Number);
+  const days = item.endDay && item.endDay !== item.day ? daysBetween(item.day, item.endDay) : 0;
+  const min = days * 1440 + eh * 60 + em - (sh * 60 + sm);
+  if (min <= 0) return null;
+  const h = Math.floor(min / 60);
+  return h ? `${h}h ${String(min % 60).padStart(2, "0")}m` : `${min}m`;
+}
+
+/** Vehicle, hire company and power as chips. */
+function vehicleChips(item: ItineraryItem): { icon: "car" | "bolt" | "fuel" | "key"; text: string }[] {
+  const d = item.details ?? {};
+  const chips: { icon: "car" | "bolt" | "fuel" | "key"; text: string }[] = [];
+  if (d.source === "own") chips.push({ icon: "car", text: item.vehicle?.name ?? (item.mode === "bike" ? "Our bike" : "Our vehicle") });
+  if (d.source === "hire") chips.push({ icon: "key", text: [d.hireCompany ? `Hire · ${d.hireCompany}` : "Hire car", d.model].filter(Boolean).join(" · ") });
+  if (d.source === "other") chips.push({ icon: "car", text: "Someone else's" });
+  const power = (d.powertrain as string | undefined) ?? (d.source === "own" ? item.vehicle?.powertrain : null);
+  if (power) chips.push({ icon: power === "ev" ? "bolt" : "fuel", text: POWERTRAIN_LABELS[power] ?? power });
+  return chips;
+}
+
+const CHIP_ICONS = {
+  car: "M5 17h14M6 17v2M18 17v2M3 13l2-6h14l2 6v4H3zM7 13h.01M17 13h.01",
+  bolt: "M13 2 4 14h7l-1 8 9-12h-7z",
+  fuel: "M3 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18M3 22h12M6 7h6M15 9h2a2 2 0 0 1 2 2v6a2 2 0 0 0 4 0V8l-3-3",
+  key: "M15.5 7.5 19 4M21 2l-2 2 3 3-3 3-3-3M10.6 13.4a5 5 0 1 1-7.07 7.07 5 5 0 0 1 7.07-7.07Z",
+};
 
 /** Totals per currency, e.g. "€85.50 + A$40.00". */
 export function expenseTotals(expenses: Expense[]) {
@@ -185,14 +215,14 @@ export function ItemCard({ item, editTo, onDay }: { item: ItineraryItem; editTo?
         </div>
       </div>
       {item.mode && (item.fromPlace || item.toPlace) && (
-        <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2 rounded-xl bg-white/75 px-3 py-2.5">
-          <PlaceEnd label={TRAVEL_MODES[item.mode].fromLabel} place={item.fromPlace} time={item.startTime} />
-          <span className="mt-5 flex items-center gap-1 opacity-50" aria-hidden>
-            <span className="h-px w-3 border-t-2 border-dotted border-current sm:w-8" />
-            <TravelIcon mode={item.mode} className="h-4 w-4" />
-            <span className="h-px w-3 border-t-2 border-dotted border-current sm:w-8" />
-          </span>
-          <PlaceEnd label={TRAVEL_MODES[item.mode].toLabel} place={item.toPlace} time={item.endTime} right />
+        <div className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(4.5rem,1.1fr)_minmax(0,1fr)] items-start gap-2 rounded-xl bg-white/75 px-3 py-2.5">
+          <PlaceEnd label={TRAVEL_MODES[item.mode].fromLabel} place={item.fromPlace} time={item.startTime} extra={terminal(item.details?.departTerminal)} />
+          <JourneyLine
+            mode={item.mode}
+            top={item.details?.distanceKm ? `${item.details.distanceKm} km` : ((item.details?.flightNumber as string | undefined) ?? null)}
+            bottom={(item.details?.driveTime as string | undefined) ?? (item.mode === "plane" ? null : durationLabel(item))}
+          />
+          <PlaceEnd label={TRAVEL_MODES[item.mode].toLabel} place={item.toPlace} time={item.endTime} extra={terminal(item.details?.arriveTerminal)} right />
         </div>
       )}
       {showMap && mappable && (
@@ -200,20 +230,41 @@ export function ItemCard({ item, editTo, onDay }: { item: ItineraryItem; editTo?
           <RouteMap from={{ lat: item.fromLat!, lng: item.fromLng! }} to={{ lat: item.toLat!, lng: item.toLng! }} mode={routeMode} ev={ev} />
         </Suspense>
       )}
-      {(detailPairs(item).length > 0 || (item.vehicle?.powertrain && !item.details?.powertrain)) && (
+      {item.type === "stay" && item.endDay && item.endDay !== item.day && (
+        <div className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(4.5rem,1.1fr)_minmax(0,1fr)] items-start gap-2 rounded-xl bg-white/75 px-3 py-2.5">
+          <div className="min-w-0">
+            <p className="label">Check-in</p>
+            <p className="font-bold">{formatDay(item.day)}</p>
+            {item.startTime && <p className="font-mono text-sm font-extrabold tabular-nums">from {formatTime(item.startTime)}</p>}
+          </div>
+          <NightsLine nights={daysBetween(item.day, item.endDay)} />
+          <div className="min-w-0 text-right">
+            <p className="label">Check-out</p>
+            <p className="font-bold">{formatDay(item.endDay)}</p>
+            {item.endTime && <p className="font-mono text-sm font-extrabold tabular-nums">by {formatTime(item.endTime)}</p>}
+          </div>
+        </div>
+      )}
+      {vehicleChips(item).length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {vehicleChips(item).map((c) => (
+            <li key={c.text} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/70 px-3 text-sm font-semibold">
+              <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d={CHIP_ICONS[c.icon]} />
+              </svg>
+              {c.text}
+            </li>
+          ))}
+        </ul>
+      )}
+      {detailPairs(item).length > 0 && (
         <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {detailPairs(item).map(([label, value, mono]) => (
-            <div key={label} className="min-w-0 rounded-xl bg-white/55 px-3 py-2">
+          {detailPairs(item).map(([key, label, value, mono]) => (
+            <div key={key} className="min-w-0 rounded-xl bg-white/55 px-3 py-2">
               <dt className="label">{label}</dt>
               <dd className={`truncate font-bold ${mono ? "font-mono tabular-nums" : ""}`}>{value}</dd>
             </div>
           ))}
-          {item.vehicle?.powertrain && !item.details?.powertrain && (
-            <div className="min-w-0 rounded-xl bg-white/55 px-3 py-2">
-              <dt className="label">Power</dt>
-              <dd className="truncate font-bold">{POWERTRAIN_LABELS[item.vehicle.powertrain]}</dd>
-            </div>
-          )}
         </dl>
       )}
       {item.location && (
@@ -270,7 +321,7 @@ export function ItemCard({ item, editTo, onDay }: { item: ItineraryItem; editTo?
 const ACTION = "inline-flex min-h-11 items-center rounded-full bg-white/60 px-3.5 text-sm font-semibold hover:bg-white/90";
 
 /** One end of a journey: label, place (first part bold), rest of the address, and time. */
-function PlaceEnd({ label, place, time, right }: { label: string; place: string | null; time: string | null; right?: boolean }) {
+function PlaceEnd({ label, place, time, extra, right }: { label: string; place: string | null; time: string | null; extra?: string | null; right?: boolean }) {
   const [head, ...rest] = (place ?? "").split(",").map((p) => p.trim());
   return (
     <div className={`min-w-0 ${right ? "text-right" : ""}`}>
@@ -278,6 +329,45 @@ function PlaceEnd({ label, place, time, right }: { label: string; place: string 
       <p className="truncate font-bold" title={place ?? ""}>{head || "—"}</p>
       {rest.length > 0 && <p className="truncate text-xs opacity-75">{rest.filter((r) => !/^australia$/i.test(r)).join(", ")}</p>}
       {time && <p className="mt-1 font-mono text-sm font-extrabold tabular-nums">{formatTime(time)}</p>}
+      {extra && <p className="text-xs font-semibold opacity-80">{extra}</p>}
+    </div>
+  );
+}
+
+/** Dotted connector with the mode icon; distance (or flight number) above, duration below. */
+function JourneyLine({ mode, top, bottom }: { mode: NonNullable<ItineraryItem["mode"]>; top: string | null; bottom: string | null }) {
+  return (
+    <div className="flex min-w-0 flex-col items-center pt-1 text-center">
+      <span className="min-h-4 font-mono text-xs font-extrabold tabular-nums">{top ?? ""}</span>
+      <span className="my-1 flex w-full items-center gap-1.5" aria-hidden>
+        <span className="h-0 flex-1 border-t-2 border-dotted border-current opacity-40" />
+        <TravelIcon mode={mode} className="h-4 w-4 shrink-0 opacity-70" />
+        <span className="h-0 flex-1 border-t-2 border-dotted border-current opacity-40" />
+      </span>
+      <span className="min-h-4 font-mono text-xs font-semibold tabular-nums opacity-80">{bottom ?? ""}</span>
+      {(top || bottom) && <span className="sr-only">{[top, bottom].filter(Boolean).join(", ")}</span>}
+    </div>
+  );
+}
+
+/** Moons along a dotted line, one per night (capped), with the count underneath. */
+function NightsLine({ nights }: { nights: number }) {
+  const shown = Math.min(nights, 7);
+  return (
+    <div className="flex min-w-0 flex-col items-center pt-1 text-center">
+      <span className="my-1 flex w-full items-center gap-1" aria-hidden>
+        <span className="h-0 flex-1 border-t-2 border-dotted border-current opacity-40" />
+        {Array.from({ length: shown }, (_, i) => (
+          <svg key={i} viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0" fill="currentColor" opacity={0.75}>
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
+          </svg>
+        ))}
+        {nights > shown && <span className="text-xs font-bold">+</span>}
+        <span className="h-0 flex-1 border-t-2 border-dotted border-current opacity-40" />
+      </span>
+      <span className="font-mono text-xs font-extrabold tabular-nums">
+        {nights} {nights === 1 ? "night" : "nights"}
+      </span>
     </div>
   );
 }
