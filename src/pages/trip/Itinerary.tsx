@@ -62,9 +62,9 @@ export function Itinerary() {
             const n2 = dayNumber(last, trip.startDate, trip.endDate);
             const hasToday = group.days.includes(today);
             return (
-              <li key={first} className="flex items-center justify-between gap-3 rounded-[10px] border border-dashed border-line px-4 py-3">
+              <li key={first} className="flex items-center justify-between gap-3 rounded-2xl bg-soft px-4 py-3">
                 <Link to={`${base}/day/${hasToday ? today : first}`} className="min-w-0">
-                  <span className="font-mono text-xs tracking-widest text-muted">
+                  <span className="font-mono text-xs font-extrabold tracking-wider text-muted">
                     {n1 && n2 ? `DAYS ${String(n1).padStart(2, "0")}–${String(n2).padStart(2, "0")}` : "EXTRA"}
                   </span>
                   <span className="block font-mono text-sm">
@@ -84,19 +84,19 @@ export function Itinerary() {
           const n = dayNumber(day, trip.startDate, trip.endDate);
           const isToday = day === today;
           return (
-            <li key={day} className={`card overflow-hidden ${isToday ? "ring-2 ring-accent ring-offset-2 ring-offset-paper" : ""}`}>
-              <Link to={`${base}/day/${day}`} className="flex items-baseline justify-between gap-3 border-b-[1.5px] border-line bg-paper/70 px-4 py-2.5">
+            <li key={day} className={`card overflow-hidden ${isToday ? "ring-2 ring-tangerine ring-offset-2 ring-offset-paper" : ""}`}>
+              <Link to={`${base}/day/${day}`} className="flex min-h-12 items-center justify-between gap-3 border-b border-rule px-4 py-2.5">
                 <span className="flex items-baseline gap-3">
-                  <span className="font-mono text-xs tracking-widest text-muted">{n ? `DAY ${String(n).padStart(2, "0")}` : "EXTRA"}</span>
-                  <span className="font-display text-lg">{formatWeekday(day)}</span>
+                  <span className="rounded-full bg-cream px-2 py-0.5 font-mono text-xs font-extrabold tracking-wider text-[#6b4f00]">{n ? `DAY ${String(n).padStart(2, "0")}` : "EXTRA"}</span>
+                  <span className="text-lg font-extrabold">{formatWeekday(day)}</span>
                 </span>
                 <span className="font-mono text-sm">
-                  {isToday && <span className="stamp mr-2 text-accent-ink">Today</span>}
+                  {isToday && <span className="stamp mr-2 text-[#9a4a06]">Today</span>}
                   {formatDay(day)} →
                 </span>
               </Link>
               {list.length ? (
-                <div className="divide-y divide-dashed divide-rule px-4">
+                <div className="divide-y divide-rule px-4">
                   {list.map((item) => (
                     <ItemRow key={item.id} item={item} to={`${base}/day/${day}#${item.id}`} />
                   ))}
