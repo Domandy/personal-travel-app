@@ -21,8 +21,7 @@ export function Profile() {
   };
   return (
     <div className="space-y-6">
-      <Link to="/" className="label">← All trips</Link>
-      <h1 className="font-display text-4xl">You</h1>
+      <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-tight">You &amp; settings</h1>
       <form onSubmit={submit} className="card space-y-5 p-5">
         <div>
           <p className="label">Signed in as</p>
@@ -37,9 +36,10 @@ export function Profile() {
           {save.isSuccess && <span className="label text-ok">Saved</span>}
         </div>
       </form>
-      <Link to="/vehicles" className="card flex items-center justify-between p-4">
+      <h2 className="label">App settings</h2>
+      <Link to="/vehicles" className="card flex min-h-16 items-center justify-between p-4">
         <span>
-          <span className="block font-display text-xl">My vehicles</span>
+          <span className="block text-lg font-extrabold">My vehicles</span>
           <span className="block text-sm text-muted">Cars, vans and bikes you use across trips</span>
         </span>
         <span className="text-muted">→</span>

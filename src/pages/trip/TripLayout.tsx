@@ -1,15 +1,14 @@
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { Link, Outlet } from "react-router";
 import { tripColor } from "../../../shared/palette";
 import { pickScene } from "../../../shared/scenes";
-import { canManage } from "../../../shared/types";
 import { formatRange, tripCountdown } from "../../lib/dates";
 import { TripScene, sceneLabel } from "../../components/TripScene";
 import { ErrorState, Loading, RoleStamp } from "../../components/ui";
 import { useTrip } from "./useTrip";
+import { TripBottomNav, TripSidebar } from "./TripNav";
 
 export function TripLayout() {
   const trip = useTrip();
-  const { pathname } = useLocation();
   if (trip.isPending) return <Loading label="Opening trip" />;
   if (trip.isError)
     return (
@@ -23,25 +22,23 @@ export function TripLayout() {
       />
     );
   const t = trip.data;
-  const tabs = [
-    { to: "", label: "Itinerary", end: true },
-    { to: "packing", label: "Packing" },
-    { to: "people", label: "People" },
-    ...(canManage(t.role) ? [{ to: "settings", label: "Settings" }] : []),
-  ];
   const countdown = tripCountdown(t.startDate, t.endDate);
   const c = tripColor(t.color);
   const scene = pickScene(t);
 
   return (
-    <div className="space-y-5">
-      <Link to="/" className="inline-flex min-h-11 items-center gap-1 font-bold">
+    <div className="md:grid md:grid-cols-[17rem_minmax(0,1fr)] md:gap-8">
+      <div className="hidden md:block">
+        <TripSidebar trip={t} />
+      </div>
+    <div className="min-w-0 space-y-5">
+      <Link to="/" className="inline-flex min-h-11 items-center gap-1 font-bold md:hidden">
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="m15 18-6-6 6-6" />
         </svg>
         All trips
       </Link>
-      <header className="overflow-hidden rounded-2xl shadow-[var(--shadow-hard-sm)]" style={{ background: c.band, color: c.ink }}>
+      <header className="overflow-hidden rounded-2xl md:hidden shadow-[var(--shadow-hard-sm)]" style={{ background: c.band, color: c.ink }}>
         <div className="aspect-[16/7] sm:aspect-[16/5]">
           <TripScene scene={scene} colors={c} label={sceneLabel(scene)} />
         </div>
@@ -64,27 +61,9 @@ export function TripLayout() {
         </div>
       </header>
 
-      <nav className="-mx-4 overflow-x-auto px-4" aria-label="Trip sections">
-        <ul className="inline-flex gap-1 rounded-full bg-soft p-1">
-          {tabs.map((tab) => (
-            <li key={tab.label}>
-              <NavLink
-                to={tab.to}
-                end={tab.end}
-                className={({ isActive }) =>
-                  `inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-4 text-sm font-bold transition-colors ${
-                    isActive || (tab.end && /\/(day|itinerary)\//.test(pathname)) ? "bg-ink text-white" : "text-muted hover:text-ink"
-                  }`
-                }
-              >
-                {tab.label}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
-
       <Outlet context={t} />
+    </div>
+      <TripBottomNav trip={t} />
     </div>
   );
 }
