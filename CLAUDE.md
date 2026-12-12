@@ -7,7 +7,7 @@
   in every trip-scoped route. Followers are read-only. Unknown trip and no membership both return 404.
 - Emails are identities; always lower-case them (`normaliseEmail`). Membership is keyed by email so people can be invited before first sign-in.
 - Dates are `YYYY-MM-DD` strings in the trip's local time. Use helpers in `src/lib/dates.ts`, never `new Date("YYYY-MM-DD")` directly.
-- Design: retro minimalist. Use the tokens and component classes in `src/styles.css` (`card`, `btn`, `field`, `label`,
+- Design: retro minimalist with soft warm 1px lines (`border-line`), not black borders (Dom asked to soften them). Ink only for active states and primary buttons. Use the tokens and component classes in `src/styles.css` (`card`, `btn`, `field`, `label`,
   `stamp`, `perforation`). Monospace for data (dates, times, codes), Fraunces for headings. Keep touch targets ≥ 44px and
   function ahead of decoration.
 - Future trip wrap-ups/carousels: plan on `motion` and `embla-carousel-react`, photos in R2.
