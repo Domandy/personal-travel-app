@@ -232,13 +232,42 @@ export function activeFields(mode: TravelMode, details: TravelDetails): DetailFi
   return TRAVEL_MODES[mode].fields.filter((f) => !f.showIf || details[f.showIf.key] === f.showIf.equals);
 }
 
+/** Accommodation details for "stay" plans. */
+export const STAY_FIELDS: DetailField[] = [
+  {
+    key: "kind",
+    label: "Type",
+    kind: "select",
+    half: true,
+    options: [
+      { value: "hotel", label: "Hotel" },
+      { value: "motel", label: "Motel" },
+      { value: "holiday_park", label: "Holiday park" },
+      { value: "campsite", label: "Campsite" },
+      { value: "rental", label: "Rental / Airbnb" },
+      { value: "hostel", label: "Hostel" },
+      { value: "friends", label: "Friends & family" },
+      { value: "other", label: "Other" },
+    ],
+  },
+  { key: "room", label: "Room / site", kind: "text", half: true, placeholder: "Cabin 4, powered site…" },
+  { key: "guests", label: "Guests", kind: "number", half: true, max: 50 },
+  { key: "phone", label: "Phone", kind: "text", half: true, placeholder: "03 5756 2000", mono: true },
+];
+
+export const cleanStayDetails = (raw: unknown) => cleanFields(STAY_FIELDS, raw);
+
 /** Drops unknown keys, coerces types and enforces limits. Throws Error with a readable message. */
 export function cleanDetails(mode: TravelMode, raw: unknown): TravelDetails {
+  return cleanFields(TRAVEL_MODES[mode].fields, raw);
+}
+
+function cleanFields(fields: DetailField[], raw: unknown): TravelDetails {
   if (raw == null) return {};
   if (typeof raw !== "object" || Array.isArray(raw)) throw new Error("Details must be an object");
   const input = raw as Record<string, unknown>;
   const out: TravelDetails = {};
-  for (const f of TRAVEL_MODES[mode].fields) {
+  for (const f of fields) {
     const v = input[f.key];
     if (v === undefined || v === null || v === "") continue;
     switch (f.kind) {
@@ -263,7 +292,7 @@ export function cleanDetails(mode: TravelMode, raw: unknown): TravelDetails {
     }
   }
   // Drop fields hidden by showIf so stale values don't linger.
-  for (const f of TRAVEL_MODES[mode].fields) {
+  for (const f of fields) {
     if (f.showIf && out[f.showIf.key] !== f.showIf.equals) delete out[f.key];
   }
   return out;

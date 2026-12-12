@@ -82,7 +82,7 @@ function SourceSelect({ tripId, mode, field, details, setDetails }: { tripId: st
   );
 }
 
-function DetailInput({ field, value, onChange, tripId, mode }: { field: DetailField; value: unknown; onChange: (v: unknown) => void; tripId: string; mode: TravelMode }) {
+export function DetailInput({ field, value, onChange, tripId, mode }: { field: DetailField; value: unknown; onChange: (v: unknown) => void; tripId: string; mode: TravelMode }) {
   if (field.kind === "toggle")
     return (
       <label className="flex min-h-11 items-center gap-2">

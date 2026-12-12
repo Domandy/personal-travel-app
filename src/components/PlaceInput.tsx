@@ -9,6 +9,8 @@ export interface PlaceValue {
   lng: number | null;
   /** Town from the maps provider, for auto titles. */
   town?: string | null;
+  /** Short name of the picked place, e.g. a business name. */
+  name?: string;
 }
 
 export const useMapsStatus = () => useQuery({ queryKey: ["maps-status"], queryFn: api.mapsStatus, staleTime: 10 * 60_000 }).data;
@@ -46,13 +48,13 @@ export function PlaceInput({ value, onChange, placeholder, near }: { value: Plac
   };
   const pick = async (p: PlaceSuggestion) => {
     setOpen(false);
-    if (p.lat != null && p.lng != null) return onChange({ text: p.label, lat: p.lat, lng: p.lng, town: p.town });
+    if (p.lat != null && p.lng != null) return onChange({ text: p.label, lat: p.lat, lng: p.lng, town: p.town, name: p.name });
     if (!p.id) return onChange({ text: p.label, lat: null, lng: null });
     onChange({ text: p.label, lat: null, lng: null });
     setPicking(true);
     try {
       const place = await api.place(p.id, session.current);
-      onChange({ text: p.label, lat: place.lat, lng: place.lng, town: place.town });
+      onChange({ text: p.label, lat: place.lat, lng: place.lng, town: place.town, name: p.name });
     } catch {
       // Keep the text; the place just won't have coordinates.
     } finally {
