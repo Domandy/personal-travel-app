@@ -37,6 +37,13 @@ export function Profile() {
           {save.isSuccess && <span className="label text-ok">Saved</span>}
         </div>
       </form>
+      <Link to="/vehicles" className="card flex items-center justify-between p-4">
+        <span>
+          <span className="block font-display text-xl">My vehicles</span>
+          <span className="block text-sm text-muted">Cars, vans and bikes you use across trips</span>
+        </span>
+        <span className="text-muted">→</span>
+      </Link>
       <a href="/cdn-cgi/access/logout" className="btn">Sign out</a>
     </div>
   );

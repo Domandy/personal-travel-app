@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, primaryKey, index } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, real, primaryKey, index } from "drizzle-orm/sqlite-core";
 
 const timestamps = {
   createdAt: text("created_at").notNull().$defaultFn(() => new Date().toISOString()),
@@ -23,6 +23,8 @@ export const trips = sqliteTable("trips", {
   timeZone: text("time_zone"),
   /** One of the palette keys in shared/palette.ts. */
   color: text("color").notNull().default("sunset"),
+  /** Landscape for the trip card (shared/scenes.ts). Null means pick one from the destination. */
+  scene: text("scene"),
   notes: text("notes"),
   archived: integer("archived", { mode: "boolean" }).notNull().default(false),
   createdBy: text("created_by").notNull(),
@@ -69,6 +71,17 @@ export const itineraryItems = sqliteTable(
     endDay: text("end_day"),
     endTime: text("end_time"),
     location: text("location"),
+    /** Travel plans only. */
+    mode: text("mode", { enum: ["plane", "train", "car", "bus", "ferry", "bike", "walk", "other"] }),
+    fromPlace: text("from_place"),
+    toPlace: text("to_place"),
+    /** Coordinates when a place was picked from search. */
+    fromLat: real("from_lat"),
+    fromLng: real("from_lng"),
+    toLat: real("to_lat"),
+    toLng: real("to_lng"),
+    /** JSON object of mode-specific details; see shared/travel.ts. */
+    details: text("details", { mode: "json" }).$type<Record<string, string | number | boolean>>(),
     url: text("url"),
     confirmation: text("confirmation"),
     notes: text("notes"),
@@ -110,4 +123,42 @@ export const packingItems = sqliteTable(
     ...timestamps,
   },
   (t) => [index("packing_items_list_idx").on(t.listId)],
+);
+
+/** Someone's own vehicles, reusable across trips. */
+export const vehicles = sqliteTable(
+  "vehicles",
+  {
+    id: text("id").primaryKey(),
+    ownerEmail: text("owner_email").notNull(),
+    name: text("name").notNull(),
+    kind: text("kind", { enum: ["car", "campervan", "motorbike", "bike", "other"] }).notNull().default("car"),
+    powertrain: text("powertrain"),
+    notes: text("notes"),
+    archived: integer("archived", { mode: "boolean" }).notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [index("vehicles_owner_idx").on(t.ownerEmail)],
+);
+
+export const EXPENSE_CATEGORIES = ["booking", "fuel", "charging", "tolls", "parking", "food", "other"] as const;
+
+/** Costs attached to a plan. A drive can have several fuel or charging stops. */
+export const itemExpenses = sqliteTable(
+  "item_expenses",
+  {
+    id: text("id").primaryKey(),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => itineraryItems.id, { onDelete: "cascade" }),
+    category: text("category", { enum: EXPENSE_CATEGORIES }).notNull().default("booking"),
+    label: text("label"),
+    /** In the currency's minor unit (cents). */
+    amountMinor: integer("amount_minor").notNull(),
+    currency: text("currency").notNull(),
+    paid: integer("paid", { mode: "boolean" }).notNull().default(false),
+    position: integer("position").notNull().default(0),
+    createdAt: text("created_at").notNull().$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [index("item_expenses_item_idx").on(t.itemId)],
 );
