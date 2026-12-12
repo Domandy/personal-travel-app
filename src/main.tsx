@@ -9,7 +9,7 @@ import { Home } from "./pages/Home";
 import { NewTrip } from "./pages/NewTrip";
 import { Profile } from "./pages/Profile";
 import { TripLayout } from "./pages/trip/TripLayout";
-import { Packing } from "./pages/trip/Placeholder";
+import { Packing } from "./pages/trip/Packing";
 import { Itinerary } from "./pages/trip/Itinerary";
 import { Day } from "./pages/trip/Day";
 import { ItemEditor } from "./pages/trip/ItemEditor";

@@ -15,6 +15,13 @@
       "when": 1797068396571,
       "tag": "0001_itinerary",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797068776376,
+      "tag": "0002_packing",
+      "breakpoints": true
     }
   ]
 }

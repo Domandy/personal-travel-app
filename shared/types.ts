@@ -92,3 +92,36 @@ export function compareItems(a: ItineraryItem, b: ItineraryItem): number {
   if (!a.startTime && b.startTime) return -1;
   return a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0;
 }
+
+export const PACKING_CATEGORIES = {
+  clothes: "Clothes",
+  toiletries: "Toiletries",
+  tech: "Tech",
+  documents: "Documents & money",
+  health: "Health",
+  gear: "Gear",
+  other: "Other",
+} as const;
+
+export type PackingCategory = keyof typeof PACKING_CATEGORIES;
+
+export interface PackingItem {
+  id: string;
+  listId: string;
+  name: string;
+  category: PackingCategory;
+  quantity: number;
+  packed: boolean;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PackingList {
+  id: string;
+  /** null for the trip's shared list. */
+  ownerEmail: string | null;
+  ownerName: string | null;
+  canEdit: boolean;
+  items: PackingItem[];
+}

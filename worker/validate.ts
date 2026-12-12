@@ -126,3 +126,27 @@ export function checkItemOrder(i: { day: string; startTime: string | null; endDa
     throw bad("End time is before the start time. For overnight plans, set an end day.");
   }
 }
+
+const PACKING_CATEGORY_KEYS = ["clothes", "toiletries", "tech", "documents", "health", "gear", "other"];
+
+export function parsePackingItem(body: unknown, partial: boolean) {
+  if (!body || typeof body !== "object") throw bad("Expected a JSON object");
+  const b = body as Record<string, unknown>;
+  const out: { name?: string; category?: string; quantity?: number; packed?: boolean } = {};
+  if (!partial || "name" in b) {
+    const name = optionalString(b.name, "Item", 120);
+    if (!name) throw bad("Name the item");
+    out.name = name;
+  }
+  if ("category" in b) {
+    if (typeof b.category !== "string" || !PACKING_CATEGORY_KEYS.includes(b.category)) throw bad("Unknown category");
+    out.category = b.category;
+  }
+  if ("quantity" in b) {
+    const q = Number(b.quantity);
+    if (!Number.isInteger(q) || q < 1 || q > 99) throw bad("Quantity must be between 1 and 99");
+    out.quantity = q;
+  }
+  if ("packed" in b) out.packed = !!b.packed;
+  return out;
+}

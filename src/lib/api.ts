@@ -1,4 +1,4 @@
-import type { ItineraryInput, ItineraryItem, Me, Member, Role, TripInput, TripWithRole } from "../../shared/types";
+import type { PackingItem, PackingList, ItineraryInput, ItineraryItem, Me, Member, Role, TripInput, TripWithRole } from "../../shared/types";
 
 export class ApiError extends Error {
   constructor(
@@ -49,4 +49,13 @@ export const api = {
   updateItem: (tripId: string, itemId: string, input: Partial<ItineraryInput>) =>
     request<ItineraryItem>(`/trips/${tripId}/itinerary/${itemId}`, { method: "PATCH", body: body(input) }),
   deleteItem: (tripId: string, itemId: string) => request(`/trips/${tripId}/itinerary/${itemId}`, { method: "DELETE" }),
+
+  packing: (tripId: string) => request<PackingList[]>(`/trips/${tripId}/packing`),
+  addPackingItem: (tripId: string, listId: string, input: { name: string; category: string; quantity?: number }) =>
+    request<PackingItem>(`/trips/${tripId}/packing/lists/${encodeURIComponent(listId)}/items`, { method: "POST", body: body(input) }),
+  updatePackingItem: (tripId: string, itemId: string, input: Partial<Pick<PackingItem, "name" | "category" | "quantity" | "packed">>) =>
+    request<PackingItem>(`/trips/${tripId}/packing/items/${itemId}`, { method: "PATCH", body: body(input) }),
+  deletePackingItem: (tripId: string, itemId: string) => request(`/trips/${tripId}/packing/items/${itemId}`, { method: "DELETE" }),
+  unpackAll: (tripId: string, listId: string) =>
+    request(`/trips/${tripId}/packing/lists/${encodeURIComponent(listId)}/unpack`, { method: "POST" }),
 };

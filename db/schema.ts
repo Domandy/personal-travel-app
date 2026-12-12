@@ -77,3 +77,37 @@ export const itineraryItems = sqliteTable(
   },
   (t) => [index("itinerary_trip_day_idx").on(t.tripId, t.day)],
 );
+
+/**
+ * A packing list. ownerEmail null means the trip's shared list; otherwise it
+ * is that person's personal list.
+ */
+export const packingLists = sqliteTable(
+  "packing_lists",
+  {
+    id: text("id").primaryKey(),
+    tripId: text("trip_id")
+      .notNull()
+      .references(() => trips.id, { onDelete: "cascade" }),
+    ownerEmail: text("owner_email"),
+    ...timestamps,
+  },
+  (t) => [index("packing_lists_trip_idx").on(t.tripId)],
+);
+
+export const packingItems = sqliteTable(
+  "packing_items",
+  {
+    id: text("id").primaryKey(),
+    listId: text("list_id")
+      .notNull()
+      .references(() => packingLists.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    category: text("category").notNull().default("other"),
+    quantity: integer("quantity").notNull().default(1),
+    packed: integer("packed", { mode: "boolean" }).notNull().default(false),
+    createdBy: text("created_by").notNull(),
+    ...timestamps,
+  },
+  (t) => [index("packing_items_list_idx").on(t.listId)],
+);
