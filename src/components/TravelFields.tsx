@@ -8,20 +8,23 @@ import { Field } from "./ui";
 export function ModePicker({ mode, onChange }: { mode: TravelMode; onChange: (m: TravelMode) => void }) {
   return (
     <fieldset>
-      <legend className="label mb-2">How</legend>
-      <div className="grid grid-cols-4 gap-2">
+      <legend className="label mb-2">
+        How · <span className="text-ink">{TRAVEL_MODES[mode].label}</span>
+      </legend>
+      <div className="grid grid-cols-8 gap-0.5">
         {TRAVEL_MODE_KEYS.map((m) => (
           <button
             type="button"
             key={m}
             onClick={() => onChange(m)}
             aria-pressed={mode === m}
-            className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg border px-1 text-xs font-medium transition-colors ${
-              mode === m ? "border-ink bg-ink text-card" : "border-line bg-card hover:border-line-strong"
+            aria-label={TRAVEL_MODES[m].label}
+            title={TRAVEL_MODES[m].label}
+            className={`grid h-11 place-items-center rounded-full transition-colors ${
+              mode === m ? "bg-ink text-card" : "text-muted hover:bg-paper hover:text-ink"
             }`}
           >
-            <TravelIcon mode={m} className="h-6 w-6" />
-            <span className="leading-tight">{TRAVEL_MODES[m].label}</span>
+            <TravelIcon mode={m} className="h-[22px] w-[22px]" />
           </button>
         ))}
       </div>

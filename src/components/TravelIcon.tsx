@@ -2,7 +2,7 @@ import type { TravelMode } from "../../shared/travel";
 
 /** Simple line icons, drawn to match the retro-minimal style. */
 const PATHS: Record<TravelMode, string> = {
-  plane: "M2.5 13.5 21 6.5c.9-.3 1.6.8.8 1.4L15 13l-1.5 7.5-2.5 1-1-6-5 2.5-1 3-1.5.5.5-4.5L2 15z",
+  plane: "M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z",
   train: "M7 3h10a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM4 11h16M8 15h.01M16 15h.01M7 18l-2 3M17 18l2 3",
   car: "M3 16v-4l2-5a2 2 0 0 1 2-1.3h10A2 2 0 0 1 19 7l2 5v4a1 1 0 0 1-1 1h-1M3 16a1 1 0 0 0 1 1h1M4 12h16M7.5 19a2 2 0 1 1 0-4 2 2 0 0 1 0 4zM16.5 19a2 2 0 1 1 0-4 2 2 0 0 1 0 4zM9.5 17h5",
   bus: "M6 3h12a2 2 0 0 1 2 2v12H4V5a2 2 0 0 1 2-2zM4 11h16M4 7h16M7 17v3M17 17v3M7.5 14h.01M16.5 14h.01",
