@@ -63,15 +63,14 @@ function routeLine(item: ItineraryItem) {
 
 /** Mode-specific details as label/value pairs, in the order they are defined. */
 function detailPairs(item: ItineraryItem): [string, string, boolean][] {
-  if (!item.details) return [];
   if (item.type === "stay") {
-    const pairs = fieldPairs(STAY_FIELDS, item.details);
+    const pairs = fieldPairs(STAY_FIELDS, item.details ?? {});
     if (item.endDay && item.endDay !== item.day) {
       pairs.unshift(["Check-out", `${formatDay(item.endDay)}${item.endTime ? ` ${formatTime(item.endTime)}` : ""}`, true]);
     }
     return pairs;
   }
-  if (!item.mode) return [];
+  if (!item.mode || !item.details) return [];
   const pairs: [string, string, boolean][] = [];
   for (const f of activeFields(item.mode, item.details)) {
     const v = item.details[f.key];
@@ -186,16 +185,14 @@ export function ItemCard({ item, editTo, onDay }: { item: ItineraryItem; editTo?
         </div>
       </div>
       {item.mode && (item.fromPlace || item.toPlace) && (
-        <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-xl bg-white/70 px-3 py-2">
-          <div className="min-w-0">
-            <p className="label">{TRAVEL_MODES[item.mode].fromLabel}</p>
-            <p className="truncate font-medium" title={item.fromPlace ?? ""}>{item.fromPlace?.split(",")[0] ?? "—"}</p>
-          </div>
-          <span className="opacity-60">→</span>
-          <div className="min-w-0 text-right">
-            <p className="label">{TRAVEL_MODES[item.mode].toLabel}</p>
-            <p className="truncate font-medium" title={item.toPlace ?? ""}>{item.toPlace?.split(",")[0] ?? "—"}</p>
-          </div>
+        <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2 rounded-xl bg-white/75 px-3 py-2.5">
+          <PlaceEnd label={TRAVEL_MODES[item.mode].fromLabel} place={item.fromPlace} time={item.startTime} />
+          <span className="mt-5 flex items-center gap-1 opacity-50" aria-hidden>
+            <span className="h-px w-3 border-t-2 border-dotted border-current sm:w-8" />
+            <TravelIcon mode={item.mode} className="h-4 w-4" />
+            <span className="h-px w-3 border-t-2 border-dotted border-current sm:w-8" />
+          </span>
+          <PlaceEnd label={TRAVEL_MODES[item.mode].toLabel} place={item.toPlace} time={item.endTime} right />
         </div>
       )}
       {showMap && mappable && (
@@ -203,59 +200,94 @@ export function ItemCard({ item, editTo, onDay }: { item: ItineraryItem; editTo?
           <RouteMap from={{ lat: item.fromLat!, lng: item.fromLng! }} to={{ lat: item.toLat!, lng: item.toLng! }} mode={routeMode} ev={ev} />
         </Suspense>
       )}
-      {detailPairs(item).length > 0 && (
-        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+      {(detailPairs(item).length > 0 || (item.vehicle?.powertrain && !item.details?.powertrain)) && (
+        <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {detailPairs(item).map(([label, value, mono]) => (
-            <div key={label} className="min-w-0">
+            <div key={label} className="min-w-0 rounded-xl bg-white/55 px-3 py-2">
               <dt className="label">{label}</dt>
-              <dd className={`truncate ${mono ? "font-mono text-sm" : ""}`}>{value}</dd>
+              <dd className={`truncate font-bold ${mono ? "font-mono tabular-nums" : ""}`}>{value}</dd>
             </div>
           ))}
           {item.vehicle?.powertrain && !item.details?.powertrain && (
-            <div>
+            <div className="min-w-0 rounded-xl bg-white/55 px-3 py-2">
               <dt className="label">Power</dt>
-              <dd>{POWERTRAIN_LABELS[item.vehicle.powertrain]}</dd>
+              <dd className="truncate font-bold">{POWERTRAIN_LABELS[item.vehicle.powertrain]}</dd>
             </div>
           )}
         </dl>
       )}
       {item.location && (
-        <a href={maps!} target="_blank" rel="noreferrer" className="mt-2 block text-sm underline decoration-black/20 underline-offset-4 opacity-85">
-          {item.location}
+        <a href={maps!} target="_blank" rel="noreferrer" className="mt-3 flex min-h-11 items-center gap-2 rounded-xl bg-white/75 px-3 py-2 text-sm">
+          <PinIcon />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-semibold">{item.location.split(",")[0]}</span>
+            {item.location.includes(",") && <span className="block truncate opacity-75">{item.location.split(",").slice(1).join(",").trim()}</span>}
+          </span>
+          <span className="shrink-0 text-xs font-bold opacity-70">Map ↗</span>
         </a>
       )}
-      {item.notes && <p className="mt-3 whitespace-pre-wrap text-[0.95rem]">{item.notes}</p>}
+      {item.notes && (
+        <div className="mt-3 rounded-xl border border-dashed border-black/15 px-3 py-2">
+          <p className="label">Notes</p>
+          <p className="whitespace-pre-wrap text-[0.95rem]">{item.notes}</p>
+        </div>
+      )}
       <CostList expenses={item.expenses ?? []} />
-      {(item.confirmation || item.url || editTo || (item.mode && item.fromPlace && item.toPlace)) && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-black/10 pt-3">
+      {(item.confirmation || item.url || editTo || mappable || (item.mode && item.fromPlace && item.toPlace)) && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-black/10 pt-3">
           {item.confirmation && (
-            <span className="font-mono text-xs">
-              <span className="label">Ref</span> {item.confirmation}
+            <span className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-dashed border-black/20 px-2.5 text-sm">
+              <span className="label">Ref</span>
+              <span className="font-mono font-bold tracking-wide">{item.confirmation}</span>
             </span>
           )}
           {mappable && (
-            <button type="button" onClick={() => setShowMap((v) => !v)} aria-expanded={showMap} className="label min-h-11 underline underline-offset-4">
+            <button type="button" onClick={() => setShowMap((v) => !v)} aria-expanded={showMap} className={ACTION}>
               {showMap ? "Hide map" : ev ? "Map & chargers" : "Map"}
             </button>
           )}
           {item.mode && item.fromPlace && item.toPlace && ROAD_MODES.includes(item.mode) && (
-            <a href={routeUrl(item.fromPlace, item.toPlace, item.mode, item)} target="_blank" rel="noreferrer" className="label underline underline-offset-4">
-              Route ↗
+            <a href={routeUrl(item.fromPlace, item.toPlace, item.mode, item)} target="_blank" rel="noreferrer" className={ACTION}>
+              Directions ↗
             </a>
           )}
           {item.url && (
-            <a href={item.url} target="_blank" rel="noreferrer" className="label underline underline-offset-4">
-              Open link ↗
+            <a href={item.url} target="_blank" rel="noreferrer" className={ACTION}>
+              Booking ↗
             </a>
           )}
           {editTo && (
-            <Link to={editTo} className="ml-auto inline-flex min-h-11 items-center rounded-full bg-white/80 px-4 text-sm font-bold">
+            <Link to={editTo} className="ml-auto inline-flex min-h-11 items-center rounded-full bg-white/90 px-4 text-sm font-bold">
               Edit
             </Link>
           )}
         </div>
       )}
     </article>
+  );
+}
+
+const ACTION = "inline-flex min-h-11 items-center rounded-full bg-white/60 px-3.5 text-sm font-semibold hover:bg-white/90";
+
+/** One end of a journey: label, place (first part bold), rest of the address, and time. */
+function PlaceEnd({ label, place, time, right }: { label: string; place: string | null; time: string | null; right?: boolean }) {
+  const [head, ...rest] = (place ?? "").split(",").map((p) => p.trim());
+  return (
+    <div className={`min-w-0 ${right ? "text-right" : ""}`}>
+      <p className="label">{label}</p>
+      <p className="truncate font-bold" title={place ?? ""}>{head || "—"}</p>
+      {rest.length > 0 && <p className="truncate text-xs opacity-75">{rest.filter((r) => !/^australia$/i.test(r)).join(", ")}</p>}
+      {time && <p className="mt-1 font-mono text-sm font-extrabold tabular-nums">{formatTime(time)}</p>}
+    </div>
+  );
+}
+
+function PinIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 opacity-75" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+      <circle cx="12" cy="10" r="3" />
+    </svg>
   );
 }
 
