@@ -5,7 +5,7 @@ import { formatRange, tripCountdown } from "../../lib/dates";
 import { TripScene, sceneLabel } from "../../components/TripScene";
 import { ErrorState, Loading } from "../../components/ui";
 import { useTrip } from "./useTrip";
-import { TripBottomNav, TripSidebar } from "./TripNav";
+import { TripBottomNav } from "./TripNav";
 
 export function TripLayout() {
   const trip = useTrip();
@@ -27,10 +27,6 @@ export function TripLayout() {
   const scene = pickScene(t);
 
   return (
-    <div className="md:grid md:grid-cols-[17rem_minmax(0,1fr)] md:gap-8">
-      <div className="hidden md:block">
-        <TripSidebar trip={t} />
-      </div>
     <div className="min-w-0 space-y-5">
       <Link to="/" className="inline-flex min-h-11 items-center gap-1 font-bold md:hidden">
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -38,8 +34,8 @@ export function TripLayout() {
         </svg>
         All trips
       </Link>
-      <header className="overflow-hidden rounded-2xl md:hidden shadow-[var(--shadow-hard-sm)]" style={{ background: c.band, color: c.ink }}>
-        <div className="aspect-[16/7] sm:aspect-[16/5]">
+      <header className="overflow-hidden rounded-2xl shadow-[var(--shadow-hard-sm)]" style={{ background: c.band, color: c.ink }}>
+        <div className="aspect-[16/7] sm:aspect-[16/5] md:aspect-auto md:h-44">
           <TripScene scene={scene} colors={c} label={sceneLabel(scene)} />
         </div>
         <div className="space-y-1 px-5 pb-4 pt-3">
@@ -57,7 +53,6 @@ export function TripLayout() {
       </header>
 
       <Outlet context={t} />
-    </div>
       <TripBottomNav trip={t} />
     </div>
   );

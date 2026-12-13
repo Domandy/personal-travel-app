@@ -1,9 +1,5 @@
 import { NavLink, useLocation } from "react-router";
-import { tripColor } from "../../../shared/palette";
-import { pickScene } from "../../../shared/scenes";
 import { canManage, type TripWithRole } from "../../../shared/types";
-import { formatRange, tripCountdown } from "../../lib/dates";
-import { TripScene, sceneLabel } from "../../components/TripScene";
 
 const ICONS = {
   itinerary: "M3 6h4M3 12h4M3 18h4M10 6h11M10 12h11M10 18h7",
@@ -45,13 +41,13 @@ function useSections(trip: TripWithRole) {
   return { list, active };
 }
 
-/** Phone: the trip's sections live in the bottom nav. */
+/** The trip's sections live in a bottom nav on every screen size. */
 export function TripBottomNav({ trip }: { trip: TripWithRole }) {
   const { list, active } = useSections(trip);
   return (
     <nav
       aria-label="Trip sections"
-      className="fixed inset-x-0 bottom-0 z-40 bg-card/95 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-8px_30px_rgb(63_65_78/0.08)] backdrop-blur md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 bg-card/95 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-8px_30px_rgb(63_65_78/0.08)] backdrop-blur"
     >
       <ul className="mx-auto flex max-w-md justify-around">
         {list.map((s) => (
@@ -77,56 +73,5 @@ export function TripBottomNav({ trip }: { trip: TripWithRole }) {
         ))}
       </ul>
     </nav>
-  );
-}
-
-/** Desktop: the trip card on top, colour pills for the sections underneath. */
-export function TripSidebar({ trip }: { trip: TripWithRole }) {
-  const { list, active } = useSections(trip);
-  const c = tripColor(trip.color);
-  const scene = pickScene(trip);
-  const countdown = tripCountdown(trip.startDate, trip.endDate);
-  return (
-    <aside className="sticky top-4 space-y-4 self-start">
-      <div className="overflow-hidden rounded-2xl shadow-[var(--shadow-hard-sm)]" style={{ background: c.band, color: c.ink }}>
-        <div className="aspect-[16/9]">
-          <TripScene scene={scene} colors={c} label={sceneLabel(scene)} />
-        </div>
-        <div className="space-y-1 px-4 pb-4 pt-3">
-          <h1 className="text-2xl font-extrabold leading-tight tracking-tight">{trip.name}</h1>
-          {trip.destination && <p className="text-sm font-semibold opacity-90">{trip.destination}</p>}
-          <p className="font-mono text-sm font-semibold opacity-90">{trip.startDate ? formatRange(trip.startDate, trip.endDate) : "Dates to be decided"}</p>
-          {(countdown || trip.archived) && (
-            <p className="flex flex-wrap gap-2 pt-1.5">
-              {countdown && <span className="rounded-full bg-white/85 px-2.5 py-1 font-mono text-xs font-extrabold text-ink">{countdown}</span>}
-              {trip.archived && <span className="rounded-full bg-white/85 px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider text-muted">Archived</span>}
-            </p>
-          )}
-        </div>
-      </div>
-      <nav aria-label="Trip sections">
-        <ul className="space-y-2">
-          {list.map((s) => (
-            <li key={s.key}>
-              <NavLink to={s.to} end={s.end}>
-                {({ isActive }) => {
-                  const on = active(s, isActive);
-                  const t = TINTS[s.key];
-                  return (
-                    <span
-                      className={`flex min-h-14 items-center gap-3 rounded-2xl px-4 font-extrabold transition-all ${on ? "translate-x-2 shadow-[var(--shadow-hard-sm)]" : "hover:translate-x-1"}`}
-                      style={{ background: on ? t.on : t.bg, color: t.ink }}
-                    >
-                      <Icon k={s.key} />
-                      {s.label}
-                    </span>
-                  );
-                }}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
-    </aside>
   );
 }

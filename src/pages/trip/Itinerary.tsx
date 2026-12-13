@@ -83,7 +83,7 @@ export function Itinerary() {
       {editable && (
         <Link
           to={`${base}/itinerary/new`}
-          className="fixed bottom-24 right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-ink text-3xl font-bold leading-none text-white shadow-lg transition hover:scale-105 md:bottom-8 md:right-8"
+          className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-ink text-3xl font-bold leading-none text-white shadow-lg transition hover:scale-105 md:right-8"
           aria-label="Add to itinerary"
           title="Add to itinerary"
         >
