@@ -56,11 +56,6 @@ function timeLabel(item: ItineraryItem, onDay?: string) {
   return end ? `${formatTime(item.startTime)} – ${end}${endDay}` : formatTime(item.startTime);
 }
 
-function routeLine(item: ItineraryItem) {
-  if (!item.mode || (!item.fromPlace && !item.toPlace)) return null;
-  return `${item.fromPlace ?? "?"} → ${item.toPlace ?? "?"}`;
-}
-
 type Pair = [key: string, label: string, value: string, mono: boolean];
 
 /** Shown elsewhere on the card (journey line, end points, chips), so left out of the tiles. */
@@ -179,11 +174,6 @@ export function ItemRow({ item, to }: { item: ItineraryItem; to: string }) {
           </span>
           <TypeStamp type={item.type} />
         </span>
-        {routeLine(item) ? (
-          <span className="block truncate font-mono text-xs text-muted">{routeLine(item)}</span>
-        ) : (
-          item.location && <span className="block truncate text-sm text-muted">{item.location}</span>
-        )}
       </span>
     </Link>
   );
