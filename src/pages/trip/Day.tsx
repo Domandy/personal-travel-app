@@ -32,7 +32,6 @@ export function Day() {
   const at = Math.max(0, idx);
   const from = Math.max(0, Math.min(at - 3, days.length - 7));
   const strip = idx >= 0 ? days.slice(from, from + 7) : [day];
-  const planned = new Set(items.data.map((i) => i.day));
 
   return (
     <div className="space-y-5">
@@ -49,18 +48,22 @@ export function Day() {
         </span>
       </div>
 
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-[1.75rem] font-extrabold leading-tight tracking-tight">
             {formatWeekday(day)}, {formatDayMonth(day)}
           </h2>
-          <p className="mt-0.5 text-muted">
-            {list.length === 0 ? "Nothing planned" : `${list.length} plan${list.length === 1 ? "" : "s"}`}
-          </p>
         </div>
         {editable && (
-          <Link to={`${base}/itinerary/new?day=${day}`} className="btn btn-accent shrink-0">
-            + Add
+          <Link
+            to={`${base}/itinerary/new?day=${day}`}
+            className="group flex h-11 w-11 shrink-0 items-center justify-center"
+            aria-label={`Add to ${formatWeekday(day)} ${formatDayMonth(day)}`}
+            title="Add to this day"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-full border border-line-strong text-lg font-bold leading-none text-muted transition group-hover:border-ink group-hover:bg-ink group-hover:text-white">
+              +
+            </span>
           </Link>
         )}
       </div>
@@ -80,14 +83,13 @@ export function Day() {
                 <Link
                   to={`${base}/day/${d}`}
                   aria-current={on ? "date" : undefined}
-                  aria-label={`${formatWeekday(d)} ${formatDayMonth(d)}${planned.has(d) ? ", has plans" : ""}`}
+                  aria-label={`${formatWeekday(d)} ${formatDayMonth(d)}`}
                   className={`flex min-h-[3.25rem] flex-col items-center justify-center rounded-xl leading-none tabular-nums transition ${
                     on ? "bg-card shadow-[0_2px_8px_rgb(63_65_78/0.1)]" : "hover:bg-card/60"
                   } ${inTrip || on ? "" : "opacity-50"}`}
                 >
                   <span className={`text-[0.6875rem] font-semibold ${on ? "text-ink" : "text-muted"}`}>{formatWeekday(d).slice(0, 1)}</span>
                   <span className={`mt-1 text-base ${on ? "font-extrabold" : "font-semibold"}`}>{Number(d.slice(8, 10))}</span>
-                  <span aria-hidden className={`mt-1 h-1 w-1 rounded-full ${planned.has(d) ? "bg-leaf" : "bg-transparent"}`} />
                 </Link>
               </li>
             );
