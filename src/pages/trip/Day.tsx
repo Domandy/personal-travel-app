@@ -5,6 +5,7 @@ import { dayNumber, formatDayMonth, formatWeekday, todayIso, tripDays } from "..
 import { EmptyState, ErrorState, Loading } from "../../components/ui";
 import { ItemCard } from "../../components/ItineraryItemView";
 import { useItinerary } from "./itineraryQueries";
+import { DayCalendar } from "./DayCalendar";
 
 export function Day() {
   const trip = useOutletContext<TripWithRole>();
@@ -49,11 +50,7 @@ export function Day() {
       </div>
 
       <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-[1.75rem] font-extrabold leading-tight tracking-tight">
-            {formatWeekday(day)}, {formatDayMonth(day)}
-          </h2>
-        </div>
+        <DayCalendar day={day} days={days} base={base} />
         {editable && (
           <Link
             to={`${base}/itinerary/new?day=${day}`}
