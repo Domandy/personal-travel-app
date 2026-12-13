@@ -1,14 +1,15 @@
 import { useEffect } from "react";
-import { Link, useLocation, useOutletContext, useParams } from "react-router";
-import { canEdit, type TripWithRole } from "../../../shared/types";
+import { Link, useLocation, useParams } from "react-router";
+import { canEdit } from "../../../shared/types";
 import { dayNumber, formatDayMonth, formatWeekday, todayIso, tripDays } from "../../lib/dates";
 import { EmptyState, ErrorState, Loading } from "../../components/ui";
 import { ItemCard } from "../../components/ItineraryItemView";
 import { useItinerary } from "./itineraryQueries";
 import { DayCalendar } from "./DayCalendar";
+import { PartStamps, usePartView } from "./parts";
 
 export function Day() {
-  const trip = useOutletContext<TripWithRole>();
+  const { viewTrip: trip, part, plansInView } = usePartView();
   const { date } = useParams();
   const day = date!;
   const { hash } = useLocation();
@@ -21,11 +22,12 @@ export function Day() {
   if (items.isPending) return <Loading />;
   if (items.isError) return <ErrorState error={items.error} />;
 
-  const days = tripDays(trip.startDate, trip.endDate, items.data.map((i) => i.day));
+  const plans = plansInView(items.data);
+  const days = tripDays(trip.startDate, trip.endDate, plans.map((i) => i.day));
   const idx = days.indexOf(day);
   const prev = idx > 0 ? days[idx - 1] : null;
   const next = idx >= 0 && idx < days.length - 1 ? days[idx + 1] : null;
-  const list = items.data.filter((i) => i.day === day || (i.endDay && i.day < day && i.endDay >= day));
+  const list = plans.filter((i) => i.day === day || (i.endDay && i.day < day && i.endDay >= day));
   const n = dayNumber(day, trip.startDate, trip.endDate);
   const base = `/trips/${trip.id}`;
   const editable = canEdit(trip.role);
@@ -41,10 +43,10 @@ export function Day() {
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="m15 18-6-6 6-6" />
           </svg>
-          Whole trip
+          {part ? part.name : "Whole trip"}
         </Link>
         <span className="rounded-full bg-soft px-3 py-1.5 font-mono text-xs font-extrabold uppercase tracking-wider">
-          {n ? `Day ${n} of ${days.length}` : "Outside trip dates"}
+          {n ? `Day ${n} of ${days.length}` : part ? "Outside this part" : "Outside trip dates"}
           {day === todayIso() ? " · Today" : ""}
         </span>
       </div>
@@ -106,6 +108,11 @@ export function Day() {
           {list.map((item) => (
             <li key={item.id} id={item.id} className="scroll-mt-24">
               <ItemCard item={item} onDay={day} editTo={editable ? `${base}/itinerary/${item.id}` : undefined} />
+              {item.partIds.length > 0 && (
+                <div className="mt-1.5 flex justify-end">
+                  <PartStamps partIds={item.partIds} parts={trip.parts} hide={part?.id} />
+                </div>
+              )}
             </li>
           ))}
         </ol>

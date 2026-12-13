@@ -3,8 +3,9 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { itemExpenses, itineraryItems, tripMembers, vehicles } from "../../db/schema";
 import { getDb, type DB } from "../db";
-import { requireRole } from "../access";
-import { checkItemOrder, parseExpenses, parseItineraryItem, resolveTravel } from "../validate";
+import { checkItemOrder, parseExpenses, parseItineraryItem, parsePartIds, resolveTravel } from "../validate";
+import { checkTagsInScope, setTags, tagsFor, tripAccess, type TripAccess } from "../parts";
+import { mergeTags, planInParts } from "../../shared/parts";
 import type { AppEnv } from "../env";
 
 type Item = typeof itineraryItems.$inferSelect;
@@ -32,8 +33,15 @@ async function replaceExpenses(db: DB, itemId: string, raw: unknown) {
   ]);
 }
 
-/** Adds vehicle names and costs to plans. */
-async function withVehicles(db: DB, items: Item[]) {
+/** People on only some parts can see and change plans in those parts. */
+function canSeePlan(access: TripAccess, plan: { day: string; endDay: string | null; partIds: string[] }) {
+  return !access.scope || planInParts(plan, access.parts);
+}
+
+const notVisible = () => new HTTPException(403, { message: "That plan would be outside the parts of the trip you're on" });
+
+/** Adds vehicle names, costs and parts to plans. */
+async function withVehicles(db: DB, items: Item[], tags?: Map<string, string[]>) {
   const ids = [...new Set(items.map((i) => i.details?.vehicleId).filter((v): v is string => typeof v === "string"))];
   const found = ids.length
     ? await db
@@ -47,8 +55,10 @@ async function withVehicles(db: DB, items: Item[]) {
   const costs = itemIds.length
     ? await db.select().from(itemExpenses).where(inArray(itemExpenses.itemId, itemIds)).orderBy(asc(itemExpenses.position)).all()
     : [];
+  const partTags = tags ?? (items.length ? await tagsFor(db, items[0].tripId, "itinerary", items.map((i) => i.id)) : new Map<string, string[]>());
   return items.map((i) => ({
     ...i,
+    partIds: partTags.get(i.id) ?? [],
     vehicle: byId.get(i.details?.vehicleId as string) ?? null,
     expenses: costs.filter((c) => c.itemId === i.id),
   }));
@@ -58,24 +68,29 @@ export const itineraryRoutes = new Hono<AppEnv>()
   .get("/:tripId/itinerary", async (c) => {
     const db = getDb(c.env);
     const tripId = c.req.param("tripId");
-    await requireRole(db, tripId, c.get("email"), "follower");
-    const items = await db
+    const access = await tripAccess(db, tripId, c.get("email"));
+    const all = await db
       .select()
       .from(itineraryItems)
       .where(eq(itineraryItems.tripId, tripId))
       .orderBy(asc(itineraryItems.day), asc(itineraryItems.startTime), asc(itineraryItems.createdAt))
       .all();
-    return c.json(await withVehicles(db, items));
+    const tags = await tagsFor(db, tripId, "itinerary");
+    const items = all.filter((i) => canSeePlan(access, { ...i, partIds: tags.get(i.id) ?? [] }));
+    return c.json(await withVehicles(db, items, tags));
   })
 
   .post("/:tripId/itinerary", async (c) => {
     const db = getDb(c.env);
     const tripId = c.req.param("tripId");
     const email = c.get("email");
-    await requireRole(db, tripId, email, "participant");
+    const access = await tripAccess(db, tripId, email, "participant");
     const body = await c.req.json<Record<string, unknown>>();
     const input = parseItineraryItem(body, false);
     checkItemOrder({ day: input.day!, startTime: input.startTime ?? null, endDay: input.endDay ?? null, endTime: input.endTime ?? null });
+    const partIds = parsePartIds(body.partIds, access.allParts.map((p) => p.id));
+    checkTagsInScope(partIds, access.scope);
+    if (!canSeePlan(access, { day: input.day!, endDay: input.endDay ?? null, partIds })) throw notVisible();
     const travel = resolveTravel(input.type ?? "activity", input.mode, body.details);
     await checkVehicle(db, tripId, travel.details);
     const item = await db
@@ -84,22 +99,33 @@ export const itineraryRoutes = new Hono<AppEnv>()
       .returning()
       .get();
     if ("expenses" in body) await replaceExpenses(db, item.id, body.expenses);
+    if (partIds.length) await setTags(db, tripId, "itinerary", item.id, partIds);
     return c.json((await withVehicles(db, [item]))[0], 201);
   })
 
   .patch("/:tripId/itinerary/:itemId", async (c) => {
     const db = getDb(c.env);
     const { tripId, itemId } = c.req.param();
-    await requireRole(db, tripId, c.get("email"), "participant");
+    const access = await tripAccess(db, tripId, c.get("email"), "participant");
     const existing = await db
       .select()
       .from(itineraryItems)
       .where(and(eq(itineraryItems.id, itemId), eq(itineraryItems.tripId, tripId)))
       .get();
     if (!existing) throw new HTTPException(404, { message: "Item not found" });
+    const oldTags = (await tagsFor(db, tripId, "itinerary", [itemId])).get(itemId) ?? [];
+    if (!canSeePlan(access, { ...existing, partIds: oldTags })) throw new HTTPException(404, { message: "Item not found" });
     const body = await c.req.json<Record<string, unknown>>();
     const input = parseItineraryItem(body, true);
     checkItemOrder({ ...existing, ...input });
+    let partIds = oldTags;
+    if ("partIds" in body) {
+      const requested = parsePartIds(body.partIds, access.allParts.map((p) => p.id));
+      checkTagsInScope(requested, access.scope);
+      partIds = mergeTags(oldTags, requested, access.scope);
+    }
+    const merged = { ...existing, ...input };
+    if (!canSeePlan(access, { day: merged.day, endDay: merged.endDay ?? null, partIds })) throw notVisible();
     const travel = resolveTravel(
       input.type ?? existing.type,
       "mode" in input ? input.mode : existing.mode,
@@ -113,13 +139,23 @@ export const itineraryRoutes = new Hono<AppEnv>()
       .returning()
       .get();
     if ("expenses" in body) await replaceExpenses(db, item.id, body.expenses);
+    if ("partIds" in body) await setTags(db, tripId, "itinerary", item.id, partIds);
     return c.json((await withVehicles(db, [item]))[0]);
   })
 
   .delete("/:tripId/itinerary/:itemId", async (c) => {
     const db = getDb(c.env);
     const { tripId, itemId } = c.req.param();
-    await requireRole(db, tripId, c.get("email"), "participant");
-    await db.delete(itineraryItems).where(and(eq(itineraryItems.id, itemId), eq(itineraryItems.tripId, tripId)));
+    const access = await tripAccess(db, tripId, c.get("email"), "participant");
+    const existing = await db
+      .select()
+      .from(itineraryItems)
+      .where(and(eq(itineraryItems.id, itemId), eq(itineraryItems.tripId, tripId)))
+      .get();
+    if (!existing) return c.json({ ok: true });
+    const tags = (await tagsFor(db, tripId, "itinerary", [itemId])).get(itemId) ?? [];
+    if (!canSeePlan(access, { ...existing, partIds: tags })) throw new HTTPException(404, { message: "Item not found" });
+    await setTags(db, tripId, "itinerary", itemId, []);
+    await db.delete(itineraryItems).where(eq(itineraryItems.id, itemId));
     return c.json({ ok: true });
   });

@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useOutletContext } from "react-router";
-import type { TripWithRole } from "../../../shared/types";
+import type { TripDetail } from "../../../shared/types";
 import { api } from "../../lib/api";
 import { TripForm } from "../../components/TripForm";
 import { FormError } from "../../components/ui";
+import { PartsEditor } from "./PartsEditor";
 
 export function Settings() {
-  const trip = useOutletContext<TripWithRole>();
+  const trip = useOutletContext<TripDetail>();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [confirmDelete, setConfirmDelete] = useState("");
@@ -31,6 +32,7 @@ export function Settings() {
         <h2 className="mb-4 font-display text-2xl">Trip details</h2>
         <TripForm initial={trip} submitLabel={update.isSuccess ? "Saved" : "Save changes"} onSubmit={(v) => update.mutate(v)} pending={update.isPending} error={update.error} />
       </section>
+      <PartsEditor trip={trip} />
       <section className="card space-y-3 p-5">
         <h2 className="font-display text-2xl">{trip.archived ? "Unarchive" : "Archive"}</h2>
         <p className="text-muted">{trip.archived ? "Move this trip back into your main list." : "Tuck this trip away at the bottom of your list. Nothing is deleted."}</p>

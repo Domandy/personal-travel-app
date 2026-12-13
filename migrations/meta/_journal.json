@@ -50,6 +50,13 @@
       "when": 1797112614384,
       "tag": "0006_trip_scene",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797153881581,
+      "tag": "0007_trip_parts",
+      "breakpoints": true
     }
   ]
 }
