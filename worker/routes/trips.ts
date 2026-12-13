@@ -8,6 +8,7 @@ import { requireRole } from "../access";
 import { checkDateOrder, checkPartDates, parsePart, parseTrip } from "../validate";
 import { requireWholeTrip, tripAccess } from "../parts";
 import { partsSpan } from "../../shared/parts";
+import { deleteTripMedia } from "./memories";
 import type { AppEnv } from "../env";
 
 export const tripRoutes = new Hono<AppEnv>()
@@ -111,6 +112,7 @@ export const tripRoutes = new Hono<AppEnv>()
     const db = getDb(c.env);
     const id = c.req.param("id");
     await requireRole(db, id, c.get("email"), "owner");
+    await deleteTripMedia(c.env, id);
     await db.batch([db.delete(tripMembers).where(eq(tripMembers.tripId, id)), db.delete(trips).where(eq(trips.id, id))]);
     return c.json({ ok: true });
   })

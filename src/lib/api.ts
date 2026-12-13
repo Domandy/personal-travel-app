@@ -1,10 +1,24 @@
 import type { ChargerResult, PlaceResult, PlaceSuggestion, RouteResult, ExpenseInput, Vehicle, VehicleSummary, VehicleUse, PackingItem, PackingList, ItineraryInput, ItineraryItem, Me, Member, Role, TripDetail, TripInput, TripWithRole } from "../../shared/types";
 import type { TripPart } from "../../shared/parts";
+import type { Memory, MemoryKind } from "../../shared/memories";
 
 export type PartInput = Pick<TripPart, "name" | "startDate" | "endDate" | "color">;
 
 /** Costs are sent as decimal amounts; the server stores minor units. */
 export type ItemPayload = Partial<ItineraryInput> & { expenses?: ExpenseInput[]; partIds?: string[] };
+
+export interface MemoryPayload {
+  kind?: MemoryKind;
+  day?: string;
+  takenTime?: string | null;
+  itemId?: string | null;
+  text?: string | null;
+  contentType?: string;
+  width?: number | null;
+  height?: number | null;
+  durationSec?: number | null;
+  partIds?: string[];
+}
 
 export class ApiError extends Error {
   constructor(
@@ -70,6 +84,13 @@ export const api = {
   unpackAll: (tripId: string, listId: string) =>
     request(`/trips/${tripId}/packing/lists/${encodeURIComponent(listId)}/unpack`, { method: "POST" }),
 
+  memories: (tripId: string) => request<Memory[]>(`/trips/${tripId}/memories`),
+  addMemory: (tripId: string, input: MemoryPayload) =>
+    request<Memory>(`/trips/${tripId}/memories`, { method: "POST", body: body(input) }),
+  updateMemory: (tripId: string, id: string, input: MemoryPayload) =>
+    request<Memory>(`/trips/${tripId}/memories/${id}`, { method: "PATCH", body: body(input) }),
+  deleteMemory: (tripId: string, id: string) => request(`/trips/${tripId}/memories/${id}`, { method: "DELETE" }),
+
   vehicles: () => request<Vehicle[]>("/vehicles"),
   vehiclesForTrip: (tripId: string) => request<VehicleSummary[]>(`/vehicles/for-trip/${tripId}`),
   vehicle: (id: string) => request<{ vehicle: Vehicle; uses: VehicleUse[] }>(`/vehicles/${id}`),
@@ -86,3 +107,34 @@ export const api = {
   route: (p: { fromLat: number; fromLng: number; toLat: number; toLng: number; mode: string; polyline?: 1 }) =>
     request<RouteResult>(`/maps/route?${new URLSearchParams(Object.entries(p).map(([k, v]) => [k, String(v)]))}`),
 };
+
+/** Where a memory's picture is served from. */
+export const memoryUrl = (m: Pick<Memory, "tripId" | "id">, which: "full" | "thumb") => `/api/trips/${m.tripId}/memories/${m.id}/${which}`;
+
+/** Sends a memory's file. Uses XHR because fetch can't report upload progress. */
+export function uploadMemoryFile(
+  m: Pick<Memory, "tripId" | "id">,
+  which: "file" | "thumb",
+  blob: Blob,
+  onProgress?: (fraction: number) => void,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", `/api/trips/${m.tripId}/memories/${m.id}/${which}`);
+    xhr.setRequestHeader("content-type", blob.type || "application/octet-stream");
+    xhr.withCredentials = true;
+    if (onProgress) xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    xhr.onload = () => {
+      if (xhr.status < 300) return resolve();
+      let msg = `Upload failed (${xhr.status})`;
+      try {
+        msg = (JSON.parse(xhr.responseText) as { error?: string }).error ?? msg;
+      } catch {
+        /* not JSON */
+      }
+      reject(new ApiError(xhr.status, msg));
+    };
+    xhr.onerror = () => reject(new ApiError(0, "Upload failed. Check your connection and try again."));
+    xhr.send(blob);
+  });
+}

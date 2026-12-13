@@ -208,3 +208,40 @@ export const itemExpenses = sqliteTable(
   },
   (t) => [index("item_expenses_item_idx").on(t.itemId)],
 );
+
+export const MEMORY_KINDS = ["photo", "video", "note"] as const;
+
+/**
+ * A photo, video or written note from a day of the trip, optionally attached
+ * to a plan. Files live in R2 under trips/<tripId>/<memoryId>/(full|thumb).
+ */
+export const memories = sqliteTable(
+  "memories",
+  {
+    id: text("id").primaryKey(),
+    tripId: text("trip_id")
+      .notNull()
+      .references(() => trips.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: MEMORY_KINDS }).notNull(),
+    /** YYYY-MM-DD in the trip's local time. */
+    day: text("day").notNull(),
+    /** HH:MM local time it was taken or written, when known. Orders a day's memories. */
+    takenTime: text("taken_time"),
+    /** The plan it belongs to. Deleting the plan keeps the memory on its day. */
+    itemId: text("item_id").references(() => itineraryItems.id, { onDelete: "set null" }),
+    /** Caption for photos and videos; the text itself for notes. */
+    text: text("text"),
+    contentType: text("content_type"),
+    bytes: integer("bytes"),
+    width: integer("width"),
+    height: integer("height"),
+    /** Videos only. */
+    durationSec: real("duration_sec"),
+    hasThumb: integer("has_thumb", { mode: "boolean" }).notNull().default(false),
+    /** False until the file has finished uploading. Notes are ready straight away. */
+    ready: integer("ready", { mode: "boolean" }).notNull().default(false),
+    createdBy: text("created_by").notNull(),
+    ...timestamps,
+  },
+  (t) => [index("memories_trip_day_idx").on(t.tripId, t.day), index("memories_item_idx").on(t.itemId)],
+);

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { canEdit } from "../../../shared/types";
 import { dayNumber, formatDayMonth, formatWeekday, todayIso, tripDays } from "../../lib/dates";
@@ -7,6 +7,11 @@ import { ItemCard } from "../../components/ItineraryItemView";
 import { useItinerary } from "./itineraryQueries";
 import { DayCalendar } from "./DayCalendar";
 import { PartStamps, usePartView } from "./parts";
+import { useMemoriesInView } from "./memoriesQueries";
+import { MemoryStrip } from "../../components/MemoryStrip";
+import { AddMemories } from "./AddMemories";
+import { MemoryViewer } from "./MemoryViewer";
+import type { Memory } from "../../../shared/memories";
 
 export function Day() {
   const { viewTrip: trip, part, plansInView } = usePartView();
@@ -14,6 +19,9 @@ export function Day() {
   const day = date!;
   const { hash } = useLocation();
   const items = useItinerary(trip.id);
+  const mem = useMemoriesInView();
+  const [adding, setAdding] = useState<{ itemId: string | null } | null>(null);
+  const [viewing, setViewing] = useState<Memory | null>(null);
 
   useEffect(() => {
     if (hash && items.data) document.getElementById(hash.slice(1))?.scrollIntoView({ block: "center" });
@@ -31,6 +39,12 @@ export function Day() {
   const n = dayNumber(day, trip.startDate, trip.endDate);
   const base = `/trips/${trip.id}`;
   const editable = canEdit(trip.role);
+  // Memories are for days that have happened.
+  const canAddMemories = editable && day <= todayIso();
+  const dayMemories = mem.memories.filter((m) => m.day === day);
+  const forPlan = (id: string) => dayMemories.filter((m) => m.itemId === id);
+  const planIds = new Set(list.map((i) => i.id));
+  const loose = dayMemories.filter((m) => !m.itemId || !planIds.has(m.itemId));
   // A week around the current day for the day picker.
   const at = Math.max(0, idx);
   const from = Math.max(0, Math.min(at - 3, days.length - 7));
@@ -107,7 +121,19 @@ export function Day() {
         <ol className="space-y-3">
           {list.map((item) => (
             <li key={item.id} id={item.id} className="scroll-mt-24">
-              <ItemCard item={item} onDay={day} editTo={editable ? `${base}/itinerary/${item.id}` : undefined} />
+              <ItemCard
+                item={item}
+                onDay={day}
+                editTo={editable ? `${base}/itinerary/${item.id}` : undefined}
+                memories={
+                  <MemoryStrip
+                    label={`Memories from ${item.title}`}
+                    memories={forPlan(item.id)}
+                    onOpen={setViewing}
+                    onAdd={canAddMemories ? () => setAdding({ itemId: item.id }) : undefined}
+                  />
+                }
+              />
               {item.partIds.length > 0 && (
                 <div className="mt-1.5 flex justify-end">
                   <PartStamps partIds={item.partIds} parts={trip.parts} hide={part?.id} />
@@ -116,6 +142,25 @@ export function Day() {
             </li>
           ))}
         </ol>
+      )}
+
+      {(loose.length > 0 || (canAddMemories && list.length === 0)) && (
+        <section aria-label="More from this day">
+          <p className="label">{list.length ? "More from this day" : "Memories"}</p>
+          <MemoryStrip label="More from this day" memories={loose} onOpen={setViewing} onAdd={canAddMemories ? () => setAdding({ itemId: null }) : undefined} />
+        </section>
+      )}
+
+      {adding && <AddMemories trip={trip} plans={plans} day={day} itemId={adding.itemId} onClose={() => setAdding(null)} />}
+      {viewing && (
+        <MemoryViewer
+          trip={trip}
+          memories={dayMemories}
+          start={Math.max(0, dayMemories.indexOf(viewing))}
+          planById={mem.planById}
+          editable={editable}
+          onClose={() => setViewing(null)}
+        />
       )}
     </div>
   );

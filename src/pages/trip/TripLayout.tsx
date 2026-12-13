@@ -28,7 +28,7 @@ export function TripLayout() {
   const trip = useTrip();
   const [bannerRef, docked] = useScrolledPast<HTMLElement>();
   const { pathname } = useLocation();
-  // Parts filter the itinerary and packing; people and settings cover the whole trip.
+  // Parts filter the itinerary, packing and memories; people and settings cover the whole trip.
   const showParts = !/\/(people|settings)$/.test(pathname);
   if (trip.isPending) return <Loading label="Opening trip" />;
   if (trip.isError)

@@ -251,3 +251,61 @@ export function parsePartIds(raw: unknown, tripPartIds: readonly string[]): stri
   if (ids.some((id) => !tripPartIds.includes(id))) throw bad("Unknown trip part");
   return ids;
 }
+
+export interface MemoryInput {
+  kind: "photo" | "video" | "note";
+  day: string;
+  takenTime: string | null;
+  itemId: string | null;
+  text: string | null;
+  contentType: string | null;
+  width: number | null;
+  height: number | null;
+  durationSec: number | null;
+}
+
+function optionalNumber(v: unknown, field: string, max: number): number | null {
+  if (v === undefined || v === null || v === "") return null;
+  if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > max) throw bad(`${field} is not valid`);
+  return v;
+}
+
+/**
+ * Validates a new memory, or changes to one (only day, time, plan and text can change).
+ * File size is checked when the file arrives.
+ */
+export function parseMemory(body: unknown, partial: boolean, existingKind?: MemoryInput["kind"]): Partial<MemoryInput> {
+  if (!body || typeof body !== "object") throw bad("Expected a JSON object");
+  const b = body as Record<string, unknown>;
+  const out: Partial<MemoryInput> = {};
+  const kind = partial ? existingKind : b.kind;
+  if (kind !== "photo" && kind !== "video" && kind !== "note") throw bad("Kind must be photo, video or note");
+  if (!partial) {
+    out.kind = kind;
+    if (kind !== "note") {
+      const type = optionalString(b.contentType, "File type", 100);
+      const ok = kind === "photo" ? /^image\/[\w.+-]+$/ : /^video\/[\w.+-]+$/;
+      if (!type || !ok.test(type)) throw bad(kind === "photo" ? "Photos must be images" : "Videos must be video files");
+      out.contentType = type;
+      out.width = optionalNumber(b.width, "Width", 100_000);
+      out.height = optionalNumber(b.height, "Height", 100_000);
+      out.durationSec = kind === "video" ? optionalNumber(b.durationSec, "Length", 24 * 3600) : null;
+    }
+  }
+  if (!partial || "day" in b) {
+    const day = optionalDate(b.day, "Day");
+    if (!day) throw bad("Pick a day");
+    out.day = day;
+  }
+  if ("takenTime" in b) {
+    const t = optionalString(b.takenTime, "Time", 5);
+    if (t && !TIME.test(t)) throw bad("Time must be HH:MM");
+    out.takenTime = t;
+  }
+  if ("itemId" in b) out.itemId = optionalString(b.itemId, "Plan", 64);
+  if (!partial || "text" in b) {
+    out.text = optionalString(b.text, kind === "note" ? "Note" : "Caption", 5000);
+    if (kind === "note" && !out.text) throw bad("Write something in the note");
+  }
+  return out;
+}

@@ -5,8 +5,8 @@
  * belongs to every part whose dates it touches.
  */
 
-/** What can be tagged with parts. Add new features here (e.g. "photo"). */
-export const PART_SUBJECTS = ["itinerary", "packing", "member"] as const;
+/** What can be tagged with parts. Add new features here. */
+export const PART_SUBJECTS = ["itinerary", "packing", "member", "memory"] as const;
 export type PartSubject = (typeof PART_SUBJECTS)[number];
 
 export interface TripPart {
