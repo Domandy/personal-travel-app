@@ -1,14 +1,31 @@
+import { useEffect, useRef, useState } from "react";
 import { Link, Outlet } from "react-router";
 import { tripColor } from "../../../shared/palette";
 import { pickScene } from "../../../shared/scenes";
 import { formatRange, tripCountdown } from "../../lib/dates";
 import { TripScene, sceneLabel } from "../../components/TripScene";
-import { ErrorState, Loading, RoleStamp } from "../../components/ui";
+import { ErrorState, Loading } from "../../components/ui";
 import { useTrip } from "./useTrip";
-import { TripBottomNav, TripSidebar } from "./TripNav";
+import { TripBottomNav } from "./TripNav";
+import { TripDockCard } from "./TripDockCard";
+
+/** True once the element has scrolled up out of view. */
+function useScrolledPast<T extends Element>() {
+  const ref = useRef<T>(null);
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setPast(!e.isIntersecting && e.boundingClientRect.top < 0));
+    io.observe(el);
+    return () => io.disconnect();
+  });
+  return [ref, past] as const;
+}
 
 export function TripLayout() {
   const trip = useTrip();
+  const [bannerRef, docked] = useScrolledPast<HTMLElement>();
   if (trip.isPending) return <Loading label="Opening trip" />;
   if (trip.isError)
     return (
@@ -27,10 +44,6 @@ export function TripLayout() {
   const scene = pickScene(t);
 
   return (
-    <div className="md:grid md:grid-cols-[17rem_minmax(0,1fr)] md:gap-8">
-      <div className="hidden md:block">
-        <TripSidebar trip={t} />
-      </div>
     <div className="min-w-0 space-y-5">
       <Link to="/" className="inline-flex min-h-11 items-center gap-1 font-bold md:hidden">
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -38,17 +51,12 @@ export function TripLayout() {
         </svg>
         All trips
       </Link>
-      <header className="overflow-hidden rounded-2xl md:hidden shadow-[var(--shadow-hard-sm)]" style={{ background: c.band, color: c.ink }}>
-        <div className="aspect-[16/7] sm:aspect-[16/5]">
+      <header ref={bannerRef} className="overflow-hidden rounded-2xl shadow-[var(--shadow-hard-sm)]" style={{ background: c.band, color: c.ink }}>
+        <div className="aspect-[16/7] sm:aspect-[16/5] md:aspect-auto md:h-44">
           <TripScene scene={scene} colors={c} label={sceneLabel(scene)} />
         </div>
         <div className="space-y-1 px-5 pb-4 pt-3">
-          <div className="flex items-start justify-between gap-3">
-            <h1 className="text-3xl font-extrabold leading-tight tracking-tight">{t.name}</h1>
-            <span className="mt-1.5 rounded-full bg-white/90 leading-none">
-              <RoleStamp role={t.role} />
-            </span>
-          </div>
+          <h1 className="text-3xl font-extrabold leading-tight tracking-tight">{t.name}</h1>
           <p className="font-mono text-sm font-semibold opacity-90">
             {[t.destination, t.startDate ? formatRange(t.startDate, t.endDate) : null].filter(Boolean).join(" · ") || "Dates to be decided"}
           </p>
@@ -61,8 +69,8 @@ export function TripLayout() {
         </div>
       </header>
 
+      <TripDockCard trip={t} visible={docked} />
       <Outlet context={t} />
-    </div>
       <TripBottomNav trip={t} />
     </div>
   );

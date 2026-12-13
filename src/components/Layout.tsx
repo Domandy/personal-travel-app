@@ -10,7 +10,7 @@ export function Layout() {
   return (
     <div
       className={`mx-auto flex min-h-dvh flex-col px-4 pt-[max(0.75rem,env(safe-area-inset-top))] ${
-        inTrip ? "max-w-6xl pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12" : "max-w-3xl pb-[max(2rem,env(safe-area-inset-bottom))]"
+        inTrip ? "max-w-3xl pb-[calc(6.5rem+env(safe-area-inset-bottom))]" : "max-w-3xl pb-[max(2rem,env(safe-area-inset-bottom))]"
       }`}
     >
       <header className="flex items-center justify-between py-3">
