@@ -1,4 +1,3 @@
-import { rowSubtitle } from "../lib/rowSubtitle";
 import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router";
 import { EXPENSE_CATEGORIES, ITINERARY_TYPE_META, type Expense, type ItineraryItem } from "../../shared/types";
@@ -175,7 +174,6 @@ export function ItemRow({ item, to }: { item: ItineraryItem; to: string }) {
           </span>
           <TypeStamp type={item.type} />
         </span>
-        {rowSubtitle(item) && <span className="block truncate text-sm text-muted">{rowSubtitle(item)}</span>}
       </span>
     </Link>
   );
