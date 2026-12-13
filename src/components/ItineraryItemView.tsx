@@ -162,16 +162,15 @@ function CostList({ expenses }: { expenses: Expense[] }) {
 /** Compact row for the whole-trip list. */
 export function ItemRow({ item, to }: { item: ItineraryItem; to: string }) {
   return (
-    <Link to={to} className="grid min-h-11 grid-cols-[4.75rem_1fr] gap-3 py-2.5 hover:bg-paper/60">
-      <span className={`pt-0.5 font-mono text-xs ${item.startTime ? "" : "text-muted"}`}>
-        {item.startTime ? formatTime(item.startTime) : "—"}
-      </span>
-      <span className="min-w-0">
-        <span className="flex items-start justify-between gap-2">
-          <span className="flex min-w-0 items-start gap-2 font-medium leading-snug">
-            {item.mode && <TravelIcon mode={item.mode} className="mt-0.5 h-4 w-4 shrink-0 text-lilac-ink" />}
-            <span>{item.title}</span>
-          </span>
+    <Link to={to} className="grid min-h-11 grid-cols-[3.75rem_minmax(0,1fr)] gap-2 py-2.5 hover:bg-paper/60 sm:grid-cols-[4.75rem_minmax(0,1fr)] sm:gap-3">
+      <span className="pt-0.5 font-mono text-xs">{item.startTime ? formatTime(item.startTime) : ""}</span>
+      <span className="flex min-w-0 items-start justify-between gap-2">
+        <span className="flex min-w-0 items-start gap-2 font-medium leading-snug">
+          {item.mode && <TravelIcon mode={item.mode} className="mt-0.5 h-4 w-4 shrink-0 text-lilac-ink" />}
+          <span className="min-w-0 break-words">{item.title}</span>
+        </span>
+        {/* The timeline dot already carries the type colour, so phones skip the pill. */}
+        <span className="hidden shrink-0 sm:inline-flex">
           <TypeStamp type={item.type} />
         </span>
       </span>

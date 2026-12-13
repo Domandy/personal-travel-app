@@ -8,6 +8,7 @@ import {
   addDays,
   dayNumber,
   formatDay,
+  parseDay,
   formatWeekday,
   todayIso,
   tripDays,
@@ -103,7 +104,7 @@ export function Itinerary() {
                     DAYS
                   </span>
                   <span className="font-mono text-base font-extrabold tabular-nums leading-tight">
-                    {n1 && n2 ? `${pad(n1)}–${pad(n2)}` : "—"}
+                    {n1 && n2 ? `${n1}–${n2}` : "—"}
                   </span>
                 </Link>
                 <div className="flex items-center justify-between gap-3 px-4 py-3">
@@ -152,17 +153,13 @@ export function Itinerary() {
                   className="flex flex-col items-center"
                   aria-label={`${n ? `Day ${n}, ` : ""}${formatWeekday(day)} ${formatDay(day)}`}
                 >
-                  <span className="text-[0.65rem] font-extrabold tracking-[0.14em]">
-                    {isToday ? "TODAY" : n ? "DAY" : "EXTRA"}
+                  <span className="text-xs font-extrabold uppercase tracking-[0.12em]">{formatWeekday(day).slice(0, 3)}</span>
+                  <span className="font-mono text-3xl font-extrabold tabular-nums leading-none">{Number(day.slice(8, 10))}</span>
+                  <span className="mt-0.5 text-xs font-extrabold uppercase tracking-[0.12em]">
+                    {parseDay(day).toLocaleDateString(undefined, { month: "short", timeZone: "UTC" })}
                   </span>
-                  {n != null && (
-                    <span className="font-mono text-3xl font-extrabold tabular-nums leading-none">
-                      {pad(n)}
-                    </span>
-                  )}
-                  <span className="mt-1 text-sm font-extrabold uppercase tracking-[0.12em]">{formatWeekday(day).slice(0, 3)}</span>
-                  <span className="mt-2 text-center font-mono text-xs font-bold leading-tight tabular-nums">
-                    {formatDay(day)}
+                  <span className="mt-2 rounded-full bg-white/70 px-2 py-0.5 text-[0.65rem] font-bold">
+                    {isToday ? "Today" : n ? `Day ${n}` : "Extra"}
                   </span>
                 </Link>
               </div>
@@ -244,7 +241,6 @@ function groupEmptyDays(days: string[], busy: Set<string>): DayGroup[] {
   );
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
 
 function BedIcon() {
   return (
