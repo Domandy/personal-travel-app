@@ -1,4 +1,5 @@
 import type { TravelDetails, TravelMode } from "./travel";
+import type { PartScope, TripPart } from "./parts";
 
 export type Role = "owner" | "participant" | "follower";
 
@@ -41,6 +42,14 @@ export interface TripWithRole extends Trip {
   role: Role;
 }
 
+/** One trip as its page loads it. People on only some parts get those parts' dates. */
+export interface TripDetail extends TripWithRole {
+  /** The parts this person can see, in date order. */
+  parts: TripPart[];
+  /** null = on the whole trip; otherwise the parts they were invited to. */
+  partScope: PartScope;
+}
+
 export interface Member {
   email: string;
   name: string | null;
@@ -48,6 +57,8 @@ export interface Member {
   invitedBy: string | null;
   invitedAt: string;
   joinedAt: string | null;
+  /** Parts they're on; empty means the whole trip. */
+  partIds: string[];
 }
 
 export type TripInput = Pick<Trip, "name" | "destination" | "startDate" | "endDate" | "timeZone" | "color" | "scene" | "notes">;
@@ -92,6 +103,8 @@ export interface ItineraryItem {
   /** Present when details.vehicleId points at a known vehicle. */
   vehicle?: VehicleSummary | null;
   expenses: Expense[];
+  /** Parts this plan is tagged with. Empty means it goes by its dates. */
+  partIds: string[];
 }
 
 export type ExpenseCategory = "booking" | "fuel" | "charging" | "tolls" | "parking" | "food" | "other";
@@ -214,6 +227,8 @@ export interface PackingItem {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+  /** Parts it's needed for. Empty means the whole trip. */
+  partIds: string[];
 }
 
 export interface PackingList {

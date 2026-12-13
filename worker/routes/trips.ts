@@ -1,11 +1,13 @@
 import { Hono } from "hono";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { trips, tripMembers } from "../../db/schema";
+import { partTags, trips, tripMembers, tripParts } from "../../db/schema";
 import { getDb } from "../db";
 import { ownerEmails } from "../auth";
-import { requireRole, roleOn } from "../access";
-import { checkDateOrder, parseTrip } from "../validate";
+import { requireRole } from "../access";
+import { checkDateOrder, checkPartDates, parsePart, parseTrip } from "../validate";
+import { requireWholeTrip, tripAccess } from "../parts";
+import { partsSpan } from "../../shared/parts";
 import type { AppEnv } from "../env";
 
 export const tripRoutes = new Hono<AppEnv>()
@@ -19,7 +21,19 @@ export const tripRoutes = new Hono<AppEnv>()
       .where(eq(tripMembers.email, c.get("email")))
       .orderBy(sql`${trips.startDate} is null`, trips.startDate, desc(trips.createdAt))
       .all();
-    return c.json(rows.map((r) => ({ ...r.trip, role: r.role })));
+    // People on only some parts see those parts' dates.
+    const scoped = await db
+      .select({ tripId: tripParts.tripId, startDate: tripParts.startDate, endDate: tripParts.endDate })
+      .from(partTags)
+      .innerJoin(tripParts, eq(tripParts.id, partTags.partId))
+      .where(and(eq(partTags.subjectType, "member"), eq(partTags.subjectId, c.get("email"))))
+      .all();
+    return c.json(
+      rows.map((r) => {
+        const mine = r.role === "owner" ? [] : scoped.filter((p) => p.tripId === r.trip.id);
+        return { ...r.trip, ...(mine.length ? partsSpan(mine) : {}), role: r.role };
+      }),
+    );
   })
 
   .post("/", async (c) => {
@@ -48,7 +62,7 @@ export const tripRoutes = new Hono<AppEnv>()
     const db = getDb(c.env);
     const id = c.req.param("id");
     const email = c.get("email");
-    const role = await roleOn(db, id, email);
+    const access = await tripAccess(db, id, email);
     const trip = await db.select().from(trips).where(eq(trips.id, id)).get();
     if (!trip) throw new HTTPException(404, { message: "Trip not found" });
     // First visit counts as accepting the invite.
@@ -56,13 +70,21 @@ export const tripRoutes = new Hono<AppEnv>()
       .update(tripMembers)
       .set({ joinedAt: new Date().toISOString() })
       .where(and(eq(tripMembers.tripId, id), eq(tripMembers.email, email), sql`${tripMembers.joinedAt} is null`));
-    return c.json({ ...trip, role });
+    return c.json({
+      ...trip,
+      ...(access.scope ? partsSpan(access.parts) : {}),
+      role: access.role,
+      parts: access.parts,
+      partScope: access.scope,
+    });
   })
 
   .patch("/:id", async (c) => {
     const db = getDb(c.env);
     const id = c.req.param("id");
-    const role = await requireRole(db, id, c.get("email"), "participant");
+    const access = await tripAccess(db, id, c.get("email"), "participant");
+    requireWholeTrip(access);
+    const role = access.role;
     const input = parseTrip(await c.req.json(), true);
     const existing = await db.select().from(trips).where(eq(trips.id, id)).get();
     if (!existing) throw new HTTPException(404, { message: "Trip not found" });
@@ -90,5 +112,59 @@ export const tripRoutes = new Hono<AppEnv>()
     const id = c.req.param("id");
     await requireRole(db, id, c.get("email"), "owner");
     await db.batch([db.delete(tripMembers).where(eq(tripMembers.tripId, id)), db.delete(trips).where(eq(trips.id, id))]);
+    return c.json({ ok: true });
+  })
+
+  /* Trip parts. Owners manage them in trip settings. */
+  .post("/:id/parts", async (c) => {
+    const db = getDb(c.env);
+    const tripId = c.req.param("id");
+    await requireRole(db, tripId, c.get("email"), "owner");
+    const input = parsePart(await c.req.json(), false);
+    checkPartDates(input.startDate!, input.endDate!);
+    const part = await db
+      .insert(tripParts)
+      .values({ id: crypto.randomUUID(), tripId, name: input.name!, startDate: input.startDate!, endDate: input.endDate!, color: input.color ?? "leaf" })
+      .returning()
+      .get();
+    return c.json(part, 201);
+  })
+
+  .patch("/:id/parts/:partId", async (c) => {
+    const db = getDb(c.env);
+    const { id: tripId, partId } = c.req.param();
+    await requireRole(db, tripId, c.get("email"), "owner");
+    const existing = await db.select().from(tripParts).where(and(eq(tripParts.id, partId), eq(tripParts.tripId, tripId))).get();
+    if (!existing) throw new HTTPException(404, { message: "Part not found" });
+    const input = parsePart(await c.req.json(), true);
+    checkPartDates(input.startDate ?? existing.startDate, input.endDate ?? existing.endDate);
+    const part = await db
+      .update(tripParts)
+      .set({ ...input, updatedAt: new Date().toISOString() })
+      .where(eq(tripParts.id, partId))
+      .returning()
+      .get();
+    return c.json(part);
+  })
+
+  .delete("/:id/parts/:partId", async (c) => {
+    const db = getDb(c.env);
+    const { id: tripId, partId } = c.req.param();
+    await requireRole(db, tripId, c.get("email"), "owner");
+    // Someone invited to only this part would otherwise end up on the whole trip.
+    const memberTags = await db
+      .select({ email: partTags.subjectId, partId: partTags.partId })
+      .from(partTags)
+      .where(and(eq(partTags.tripId, tripId), eq(partTags.subjectType, "member")))
+      .all();
+    const stranded = [...new Set(memberTags.filter((t) => t.partId === partId).map((t) => t.email))].filter(
+      (email) => !memberTags.some((t) => t.email === email && t.partId !== partId),
+    );
+    if (stranded.length) {
+      throw new HTTPException(409, {
+        message: `${stranded.join(", ")} ${stranded.length === 1 ? "is" : "are"} only on this part. Remove them or add them to another part first.`,
+      });
+    }
+    await db.delete(tripParts).where(and(eq(tripParts.id, partId), eq(tripParts.tripId, tripId)));
     return c.json({ ok: true });
   });

@@ -1,21 +1,23 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useOutletContext } from "react-router";
-import { ROLE_HINTS, ROLE_LABELS, canManage, type Member, type Role, type TripWithRole } from "../../../shared/types";
+import { ROLE_HINTS, ROLE_LABELS, canManage, type Member, type Role, type TripDetail } from "../../../shared/types";
 import { api } from "../../lib/api";
 import { useMe } from "../../lib/useMe";
 import { Field, FormError, Loading, ErrorState, RoleStamp } from "../../components/ui";
+import { PartPicker, PartStamps } from "./parts";
 
 const ROLES: Role[] = ["owner", "participant", "follower"];
 
-function InviteForm({ trip }: { trip: TripWithRole }) {
+function InviteForm({ trip }: { trip: TripDetail }) {
   const qc = useQueryClient();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("participant");
+  const [partIds, setPartIds] = useState<string[]>([]);
   const [invited, setInvited] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const invite = useMutation({
-    mutationFn: () => api.invite(trip.id, email, role),
+    mutationFn: () => api.invite(trip.id, email, role, role === "owner" ? [] : partIds),
     onSuccess: (members) => {
       qc.setQueryData(["members", trip.id], members);
       setInvited(email.trim().toLowerCase());
@@ -57,6 +59,17 @@ function InviteForm({ trip }: { trip: TripWithRole }) {
           </label>
         ))}
       </fieldset>
+      {trip.parts.length > 0 && role !== "owner" && (
+        <div className="space-y-2">
+          <p className="label">Which parts</p>
+          <PartPicker parts={trip.parts} value={partIds} onChange={setPartIds} label="Which parts" />
+          <p className="text-sm text-muted">
+            {partIds.length
+              ? "They'll only see these parts: their plans, and packing for them or the whole trip."
+              : "They'll see the whole trip. Pick parts to share only some of it."}
+          </p>
+        </div>
+      )}
       <FormError error={invite.error} />
       <button className="btn btn-primary w-full" disabled={invite.isPending}>{invite.isPending ? "Adding…" : "Add to trip"}</button>
       {invited && (
@@ -74,15 +87,17 @@ function InviteForm({ trip }: { trip: TripWithRole }) {
   );
 }
 
-function MemberRow({ member, trip, me }: { member: Member; trip: TripWithRole; me: string }) {
+function MemberRow({ member, trip, me }: { member: Member; trip: TripDetail; me: string }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const manage = canManage(trip.role);
   const isMe = member.email === me;
   const setRole = useMutation({
-    mutationFn: (role: Role) => api.setRole(trip.id, member.email, role),
+    mutationFn: (input: { role?: Role; partIds?: string[] }) => api.updateMember(trip.id, member.email, input),
     onSuccess: (members) => qc.setQueryData(["members", trip.id], members),
   });
+  const [editingParts, setEditingParts] = useState(false);
+  const canEditParts = manage && member.role !== "owner" && trip.parts.length > 0;
   const remove = useMutation({
     mutationFn: () => api.removeMember(trip.id, member.email),
     onSuccess: () => {
@@ -110,7 +125,7 @@ function MemberRow({ member, trip, me }: { member: Member; trip: TripWithRole; m
             className="field w-auto min-h-9 py-1 font-mono text-xs uppercase"
             value={member.role}
             disabled={setRole.isPending}
-            onChange={(e) => setRole.mutate(e.target.value as Role)}
+            onChange={(e) => setRole.mutate({ role: e.target.value as Role })}
           >
             {ROLES.map((r) => (
               <option key={r} value={r}>{ROLE_LABELS[r]}</option>
@@ -120,6 +135,28 @@ function MemberRow({ member, trip, me }: { member: Member; trip: TripWithRole; m
           <RoleStamp role={member.role} />
         )}
       </div>
+      {trip.parts.length > 0 && member.role !== "owner" && (
+        <div className="flex flex-wrap items-center gap-2">
+          {member.partIds.length ? (
+            <PartStamps partIds={member.partIds} parts={trip.parts} />
+          ) : (
+            <span className="text-xs font-semibold text-muted">Whole trip</span>
+          )}
+          {canEditParts && (
+            <button className="label min-h-9 hover:text-ink" onClick={() => setEditingParts((v) => !v)} aria-expanded={editingParts}>
+              {editingParts ? "Done" : "Change parts"}
+            </button>
+          )}
+        </div>
+      )}
+      {editingParts && canEditParts && (
+        <PartPicker
+          parts={trip.parts}
+          value={member.partIds}
+          onChange={(partIds) => setRole.mutate({ partIds })}
+          label={`Parts for ${member.email}`}
+        />
+      )}
       {(manage || isMe) && (
         <div className="flex justify-end gap-2">
           {confirming ? (
@@ -142,7 +179,7 @@ function MemberRow({ member, trip, me }: { member: Member; trip: TripWithRole; m
 }
 
 export function People() {
-  const trip = useOutletContext<TripWithRole>();
+  const trip = useOutletContext<TripDetail>();
   const me = useMe();
   const members = useQuery({ queryKey: ["members", trip.id], queryFn: () => api.members(trip.id) });
   return (

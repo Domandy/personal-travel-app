@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useOutletContext, useSearchParams } from "react-router";
-import { PACKING_CATEGORIES, type PackingCategory, type PackingItem, type PackingList, type TripWithRole } from "../../../shared/types";
+import { useSearchParams } from "react-router";
+import { PACKING_CATEGORIES, type PackingCategory, type PackingItem, type PackingList, type TripDetail } from "../../../shared/types";
+import type { TripPart } from "../../../shared/parts";
 import { api } from "../../lib/api";
 import { useMe } from "../../lib/useMe";
 import { EmptyState, ErrorState, FormError, Loading } from "../../components/ui";
+import { PartPicker, PartStamps, usePartView } from "./parts";
 
 const CATEGORY_KEYS = Object.keys(PACKING_CATEGORIES) as PackingCategory[];
 
@@ -15,7 +17,7 @@ function listLabel(list: PackingList, me: string) {
 }
 
 export function Packing() {
-  const trip = useOutletContext<TripWithRole>();
+  const { trip, part, taggedInView } = usePartView();
   const me = useMe();
   const [params, setParams] = useSearchParams();
   const lists = useQuery({ queryKey: ["packing", trip.id], queryFn: () => api.packing(trip.id) });
@@ -34,7 +36,8 @@ export function Packing() {
         <div className="-mx-4 overflow-x-auto px-4">
           <div className="inline-flex rounded-full bg-soft p-1" role="tablist">
             {lists.data.map((l) => {
-              const packed = l.items.filter((i) => i.packed).length;
+              const inView = taggedInView(l.items);
+              const packed = inView.filter((i) => i.packed).length;
               const active = l.id === current.id;
               return (
                 <button
@@ -45,19 +48,19 @@ export function Packing() {
                   className={`min-h-11 whitespace-nowrap rounded-full px-4 text-sm font-bold ${active ? "bg-ink text-white" : "text-muted"}`}
                 >
                   {listLabel(l, email)}
-                  {l.items.length > 0 && <span className={`ml-1.5 font-mono text-xs ${active ? "text-white/75" : "text-muted"}`}>{packed}/{l.items.length}</span>}
+                  {inView.length > 0 && <span className={`ml-1.5 font-mono text-xs ${active ? "text-white/75" : "text-muted"}`}>{packed}/{inView.length}</span>}
                 </button>
               );
             })}
           </div>
         </div>
       )}
-      <ListView key={current.id} trip={trip} list={current} me={email} />
+      <ListView key={current.id} trip={trip} list={current} me={email} part={part} items={taggedInView(current.items)} />
     </div>
   );
 }
 
-function ListView({ trip, list, me }: { trip: TripWithRole; list: PackingList; me: string }) {
+function ListView({ trip, list, me, part, items: inView }: { trip: TripDetail; list: PackingList; me: string; part: TripPart | null; items: PackingItem[] }) {
   const qc = useQueryClient();
   const [hidePacked, setHidePacked] = useState(false);
   const key = ["packing", trip.id];
@@ -76,18 +79,25 @@ function ListView({ trip, list, me }: { trip: TripWithRole; list: PackingList; m
     onMutate: (item) => patchLocal((items) => items.filter((i) => i.id !== item.id)),
     onError: () => qc.invalidateQueries({ queryKey: key }),
   });
+  const setParts = useMutation({
+    mutationFn: ({ item, partIds }: { item: PackingItem; partIds: string[] }) => api.updatePackingItem(trip.id, item.id, { partIds }),
+    onMutate: ({ item, partIds }) => patchLocal((items) => items.map((i) => (i.id === item.id ? { ...i, partIds } : i))),
+    onError: () => qc.invalidateQueries({ queryKey: key }),
+  });
+  const [tagging, setTagging] = useState<string | null>(null);
   const unpack = useMutation({
     mutationFn: () => api.unpackAll(trip.id, list.id),
     onMutate: () => patchLocal((items) => items.map((i) => ({ ...i, packed: false }))),
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });
 
-  const total = list.items.length;
-  const packed = list.items.filter((i) => i.packed).length;
+  const total = inView.length;
+  const packed = inView.filter((i) => i.packed).length;
   const pct = total ? Math.round((packed / total) * 100) : 0;
   const isShared = list.ownerEmail === null;
   const isMine = list.ownerEmail === me;
-  const shown = hidePacked ? list.items.filter((i) => !i.packed) : list.items;
+  const shown = hidePacked ? inView.filter((i) => !i.packed) : inView;
+  const hasParts = trip.parts.length > 0;
 
   return (
     <div className="space-y-5">
@@ -99,7 +109,9 @@ function ListView({ trip, list, me }: { trip: TripWithRole; list: PackingList; m
           <span className="font-mono text-sm font-extrabold">{total ? `${packed} / ${total}` : ""}</span>
         </div>
         <p className="mt-0.5 text-sm opacity-85">
-          {isShared
+          {part
+            ? `What's needed for ${part.name}: things for the whole trip plus things tagged for this part.`
+            : isShared
             ? "Things for the whole group, like the first aid kit or the car charger."
             : isMine
               ? "Only you and the trip owners can see this."
@@ -122,7 +134,7 @@ function ListView({ trip, list, me }: { trip: TripWithRole; list: PackingList; m
         </svg>
       </section>
 
-      {list.canEdit && <AddItem trip={trip} list={list} />}
+      {list.canEdit && <AddItem key={part?.id ?? "all"} trip={trip} list={list} part={part} />}
 
       {total === 0 ? (
         <EmptyState title="Nothing on this list yet">{list.canEdit ? "Add the first thing above." : "Nothing has been added yet."}</EmptyState>
@@ -147,7 +159,8 @@ function ListView({ trip, list, me }: { trip: TripWithRole; list: PackingList; m
                 <h3 className="label mb-2">{PACKING_CATEGORIES[cat]}</h3>
                 <ul className="card divide-y divide-rule">
                   {items.map((item) => (
-                    <li key={item.id} className="flex items-center gap-3 px-3">
+                    <li key={item.id} className="px-3">
+                    <div className="flex items-center gap-3">
                       <label className="flex min-h-12 flex-1 cursor-pointer items-center gap-3 py-2">
                         <input
                           type="checkbox"
@@ -166,14 +179,34 @@ function ListView({ trip, list, me }: { trip: TripWithRole; list: PackingList; m
                             </svg>
                           )}
                         </span>
-                        <span className={`flex-1 ${item.packed ? "text-muted line-through" : ""}`}>{item.name}</span>
+                        <span className="flex flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className={item.packed ? "text-muted line-through" : ""}>{item.name}</span>
+                          <PartStamps partIds={item.partIds} parts={trip.parts} hide={part?.id} />
+                        </span>
                         {item.quantity > 1 && <span className="font-mono text-sm text-muted">×{item.quantity}</span>}
                       </label>
+                      {list.canEdit && hasParts && (
+                        <button
+                          aria-label={`Parts for ${item.name}`}
+                          aria-expanded={tagging === item.id}
+                          title="Which parts is this for?"
+                          onClick={() => setTagging(tagging === item.id ? null : item.id)}
+                          className={`grid h-11 w-9 place-items-center ${tagging === item.id ? "text-ink" : "text-muted hover:text-ink"}`}
+                        >
+                          <TagIcon />
+                        </button>
+                      )}
                       {list.canEdit && (
                         <button aria-label={`Remove ${item.name}`} onClick={() => remove.mutate(item)} className="grid h-11 w-10 place-items-center text-muted hover:text-danger">
                           ×
                         </button>
                       )}
+                    </div>
+                    {tagging === item.id && (
+                      <div className="pb-3 pl-9">
+                        <PartPicker parts={trip.parts} value={item.partIds} onChange={(partIds) => setParts.mutate({ item, partIds })} label={`Parts for ${item.name}`} />
+                      </div>
+                    )}
                     </li>
                   ))}
                 </ul>
@@ -186,13 +219,15 @@ function ListView({ trip, list, me }: { trip: TripWithRole; list: PackingList; m
   );
 }
 
-function AddItem({ trip, list }: { trip: TripWithRole; list: PackingList }) {
+function AddItem({ trip, list, part }: { trip: TripDetail; list: PackingList; part: TripPart | null }) {
   const qc = useQueryClient();
   const [name, setName] = useState("");
+  // New things go with the part in view; leave it empty for the whole trip.
+  const [partIds, setPartIds] = useState<string[]>(part ? [part.id] : []);
   const [qty, setQty] = useState(1);
   const [category, setCategory] = useState<PackingCategory>(() => (localStorage.getItem("packing:lastCategory") as PackingCategory) || "clothes");
   const add = useMutation({
-    mutationFn: () => api.addPackingItem(trip.id, list.id, { name, category, quantity: qty }),
+    mutationFn: () => api.addPackingItem(trip.id, list.id, { name, category, quantity: qty, partIds }),
     onSuccess: (item) => {
       qc.setQueryData<PackingList[]>(["packing", trip.id], (old) => old?.map((l) => (l.id === list.id ? { ...l, items: [...l.items, item] } : l)));
       setName("");
@@ -228,7 +263,24 @@ function AddItem({ trip, list }: { trip: TripWithRole; list: PackingList }) {
           </button>
         ))}
       </div>
+      {trip.parts.length > 0 && (
+        <div className="flex items-center gap-2">
+          <span className="label shrink-0">For</span>
+          <div className="-mr-4 overflow-x-auto pr-4">
+            <PartPicker parts={trip.parts} value={partIds} onChange={setPartIds} />
+          </div>
+        </div>
+      )}
       <FormError error={add.error} />
     </form>
+  );
+}
+
+function TagIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" />
+      <circle cx="7.5" cy="7.5" r="1.5" />
+    </svg>
   );
 }

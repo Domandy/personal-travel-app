@@ -51,6 +51,52 @@ export const tripMembers = sqliteTable(
   (t) => [primaryKey({ columns: [t.tripId, t.email] }), index("trip_members_email_idx").on(t.email)],
 );
 
+/**
+ * A part of a trip (e.g. "Christmas with family", then "Bike ride"). Parts can
+ * overlap and needn't cover the whole trip.
+ */
+export const tripParts = sqliteTable(
+  "trip_parts",
+  {
+    id: text("id").primaryKey(),
+    tripId: text("trip_id")
+      .notNull()
+      .references(() => trips.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** YYYY-MM-DD, inclusive, in the trip's local time. */
+    startDate: text("start_date").notNull(),
+    endDate: text("end_date").notNull(),
+    /** A palette key in shared/palette.ts. */
+    color: text("color").notNull().default("leaf"),
+    ...timestamps,
+  },
+  (t) => [index("trip_parts_trip_idx").on(t.tripId)],
+);
+
+/**
+ * Links anything on a trip to one or more parts. The rule everywhere: no tags
+ * means the whole trip; tags mean only those parts. subjectType says what
+ * subjectId points at (see PART_SUBJECTS in shared/parts.ts); members use their
+ * email as the id.
+ */
+export const partTags = sqliteTable(
+  "part_tags",
+  {
+    tripId: text("trip_id")
+      .notNull()
+      .references(() => trips.id, { onDelete: "cascade" }),
+    partId: text("part_id")
+      .notNull()
+      .references(() => tripParts.id, { onDelete: "cascade" }),
+    subjectType: text("subject_type").notNull(),
+    subjectId: text("subject_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.partId, t.subjectType, t.subjectId] }),
+    index("part_tags_subject_idx").on(t.tripId, t.subjectType, t.subjectId),
+  ],
+);
+
 export const ITINERARY_TYPES = ["travel", "activity", "food", "stay", "note"] as const;
 
 /** One thing happening on one day of a trip. Times are local to the trip. */

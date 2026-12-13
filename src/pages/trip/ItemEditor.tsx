@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router";
-import { ITINERARY_TYPE_META, canEdit, type ItineraryItem, type ItineraryType, type TripWithRole } from "../../../shared/types";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { ITINERARY_TYPE_META, canEdit, type ItineraryItem, type ItineraryType, type TripDetail } from "../../../shared/types";
+import { overlapsPart } from "../../../shared/parts";
 import { api, type ItemPayload } from "../../lib/api";
 import { STAY_FIELDS, TRAVEL_MODES, type TravelDetails, type TravelMode } from "../../../shared/travel";
 import { fromMinor, minorUnits } from "../../../shared/money";
@@ -12,25 +13,27 @@ import { DetailInput, ModePicker, TravelDetailsFields } from "../../components/T
 import { addDays, daysBetween, todayIso } from "../../lib/dates";
 import { ErrorState, Field, FormError, Loading } from "../../components/ui";
 import { useItinerary } from "./itineraryQueries";
+import { PartPicker, usePartView } from "./parts";
 
 const TYPES = Object.keys(ITINERARY_TYPE_META) as ItineraryType[];
 
 export function ItemEditor() {
-  const trip = useOutletContext<TripWithRole>();
+  const { trip, viewTrip } = usePartView();
   const { itemId } = useParams();
   const items = useItinerary(trip.id);
   if (!canEdit(trip.role)) return <ErrorState error={new Error("Followers can view the itinerary but not change it.")} />;
   if (itemId && items.isPending) return <Loading />;
   const existing = itemId ? items.data?.find((i) => i.id === itemId) : undefined;
   if (itemId && !existing) return <ErrorState error={new Error("That plan doesn't exist any more.")} />;
-  return <ItemForm trip={trip} existing={existing} key={existing?.id ?? "new"} />;
+  return <ItemForm trip={trip} firstDay={viewTrip.startDate} existing={existing} key={existing?.id ?? "new"} />;
 }
 
-function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: ItineraryItem }) {
+function ItemForm({ trip, firstDay, existing }: { trip: TripDetail; firstDay: string | null; existing?: ItineraryItem }) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const defaultDay = params.get("day") ?? trip.startDate ?? todayIso();
+  const defaultDay = params.get("day") ?? firstDay ?? todayIso();
+  const [partIds, setPartIds] = useState<string[]>(existing?.partIds ?? []);
 
   const [type, setType] = useState<ItineraryType>(existing?.type ?? "activity");
   const [title, setTitle] = useState(existing?.title ?? "");
@@ -114,8 +117,11 @@ function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: Itinerary
       url,
       confirmation,
       notes,
+      ...(trip.parts.length ? { partIds } : {}),
     });
   };
+  const planEnd = isStay ? checkOut : showEndDay && endDay ? endDay : day;
+  const byDate = trip.parts.filter((p) => overlapsPart(day, planEnd, p));
 
   return (
     <div className="space-y-4">
@@ -246,6 +252,19 @@ function ItemForm({ trip, existing }: { trip: TripWithRole; existing?: Itinerary
           mode={isTravel ? mode : null}
           powertrain={(details.powertrain as string) ?? vehiclePowertrain ?? null}
         />
+        {trip.parts.length > 0 && (
+          <div className="space-y-2">
+            <p className="label">Part of the trip</p>
+            <PartPicker parts={trip.parts} value={partIds} onChange={setPartIds} noneLabel="By date" label="Part of the trip" />
+            <p className="text-sm text-muted">
+              {partIds.length
+                ? "Shows only in the parts you picked."
+                : byDate.length
+                  ? `Goes by its date, so it's in ${byDate.map((p) => p.name).join(" and ")}.`
+                  : "Goes by its date. That date isn't in any part yet, so it only shows on the whole trip."}
+            </p>
+          </div>
+        )}
         <Field label="Notes">
           <textarea className="field min-h-24" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={5000} placeholder={isStay ? "Check-in instructions, wifi, gate code…" : "Gate, dress code, who's paying…"} />
         </Field>

@@ -1,7 +1,10 @@
-import type { ChargerResult, PlaceResult, PlaceSuggestion, RouteResult, ExpenseInput, Vehicle, VehicleSummary, VehicleUse, PackingItem, PackingList, ItineraryInput, ItineraryItem, Me, Member, Role, TripInput, TripWithRole } from "../../shared/types";
+import type { ChargerResult, PlaceResult, PlaceSuggestion, RouteResult, ExpenseInput, Vehicle, VehicleSummary, VehicleUse, PackingItem, PackingList, ItineraryInput, ItineraryItem, Me, Member, Role, TripDetail, TripInput, TripWithRole } from "../../shared/types";
+import type { TripPart } from "../../shared/parts";
+
+export type PartInput = Pick<TripPart, "name" | "startDate" | "endDate" | "color">;
 
 /** Costs are sent as decimal amounts; the server stores minor units. */
-export type ItemPayload = Partial<ItineraryInput> & { expenses?: ExpenseInput[] };
+export type ItemPayload = Partial<ItineraryInput> & { expenses?: ExpenseInput[]; partIds?: string[] };
 
 export class ApiError extends Error {
   constructor(
@@ -30,7 +33,7 @@ export const api = {
   updateMe: (name: string) => request<Me>("/me", { method: "PATCH", body: body({ name }) }),
 
   trips: () => request<TripWithRole[]>("/trips"),
-  trip: (id: string) => request<TripWithRole>(`/trips/${id}`),
+  trip: (id: string) => request<TripDetail>(`/trips/${id}`),
   createTrip: (input: Partial<TripInput>) => request<TripWithRole>("/trips", { method: "POST", body: body(input) }),
   updateTrip: (id: string, input: Partial<TripInput>) =>
     request<TripWithRole>(`/trips/${id}`, { method: "PATCH", body: body(input) }),
@@ -38,11 +41,16 @@ export const api = {
     request(`/trips/${id}/archive`, { method: "POST", body: body({ archived }) }),
   deleteTrip: (id: string) => request(`/trips/${id}`, { method: "DELETE" }),
 
+  addPart: (tripId: string, input: PartInput) => request<TripPart>(`/trips/${tripId}/parts`, { method: "POST", body: body(input) }),
+  updatePart: (tripId: string, partId: string, input: Partial<PartInput>) =>
+    request<TripPart>(`/trips/${tripId}/parts/${partId}`, { method: "PATCH", body: body(input) }),
+  deletePart: (tripId: string, partId: string) => request(`/trips/${tripId}/parts/${partId}`, { method: "DELETE" }),
+
   members: (tripId: string) => request<Member[]>(`/trips/${tripId}/members`),
-  invite: (tripId: string, email: string, role: Role) =>
-    request<Member[]>(`/trips/${tripId}/members`, { method: "POST", body: body({ email, role }) }),
-  setRole: (tripId: string, email: string, role: Role) =>
-    request<Member[]>(`/trips/${tripId}/members/${encodeURIComponent(email)}`, { method: "PATCH", body: body({ role }) }),
+  invite: (tripId: string, email: string, role: Role, partIds: string[] = []) =>
+    request<Member[]>(`/trips/${tripId}/members`, { method: "POST", body: body({ email, role, partIds }) }),
+  updateMember: (tripId: string, email: string, input: { role?: Role; partIds?: string[] }) =>
+    request<Member[]>(`/trips/${tripId}/members/${encodeURIComponent(email)}`, { method: "PATCH", body: body(input) }),
   removeMember: (tripId: string, email: string) =>
     request(`/trips/${tripId}/members/${encodeURIComponent(email)}`, { method: "DELETE" }),
 
@@ -54,9 +62,9 @@ export const api = {
   deleteItem: (tripId: string, itemId: string) => request(`/trips/${tripId}/itinerary/${itemId}`, { method: "DELETE" }),
 
   packing: (tripId: string) => request<PackingList[]>(`/trips/${tripId}/packing`),
-  addPackingItem: (tripId: string, listId: string, input: { name: string; category: string; quantity?: number }) =>
+  addPackingItem: (tripId: string, listId: string, input: { name: string; category: string; quantity?: number; partIds?: string[] }) =>
     request<PackingItem>(`/trips/${tripId}/packing/lists/${encodeURIComponent(listId)}/items`, { method: "POST", body: body(input) }),
-  updatePackingItem: (tripId: string, itemId: string, input: Partial<Pick<PackingItem, "name" | "category" | "quantity" | "packed">>) =>
+  updatePackingItem: (tripId: string, itemId: string, input: Partial<Pick<PackingItem, "name" | "category" | "quantity" | "packed" | "partIds">>) =>
     request<PackingItem>(`/trips/${tripId}/packing/items/${itemId}`, { method: "PATCH", body: body(input) }),
   deletePackingItem: (tripId: string, itemId: string) => request(`/trips/${tripId}/packing/items/${itemId}`, { method: "DELETE" }),
   unpackAll: (tripId: string, listId: string) =>

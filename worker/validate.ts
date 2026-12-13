@@ -214,3 +214,40 @@ export function parseExpenses(raw: unknown) {
   }
   return out;
 }
+
+/** Validates a trip part (create) or a partial one (update). */
+export function parsePart(body: unknown, partial: boolean) {
+  if (!body || typeof body !== "object") throw bad("Expected a JSON object");
+  const b = body as Record<string, unknown>;
+  const out: { name?: string; startDate?: string; endDate?: string; color?: string } = {};
+  if (!partial || "name" in b) {
+    const name = optionalString(b.name, "Name", 80);
+    if (!name) throw bad("Give the part a name");
+    out.name = name;
+  }
+  for (const [key, label] of [["startDate", "Start date"], ["endDate", "End date"]] as const) {
+    if (!partial || key in b) {
+      const d = optionalDate(b[key], label);
+      if (!d) throw bad(`Pick a ${label.toLowerCase()} for the part`);
+      out[key] = d;
+    }
+  }
+  if ("color" in b) {
+    if (!isTripColor(b.color)) throw bad("Unknown colour");
+    out.color = b.color;
+  }
+  return out;
+}
+
+export function checkPartDates(start: string, end: string) {
+  if (end < start) throw bad("A part can't end before it starts");
+}
+
+/** A list of part ids that must all belong to the trip. */
+export function parsePartIds(raw: unknown, tripPartIds: readonly string[]): string[] {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw) || raw.some((v) => typeof v !== "string")) throw bad("Parts must be a list");
+  const ids = [...new Set(raw as string[])];
+  if (ids.some((id) => !tripPartIds.includes(id))) throw bad("Unknown trip part");
+  return ids;
+}
