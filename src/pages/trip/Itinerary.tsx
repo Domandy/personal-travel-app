@@ -80,16 +80,6 @@ export function Itinerary() {
           </Link>
         </div>
       )}
-      {editable && (
-        <Link
-          to={`${base}/itinerary/new`}
-          className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-ink text-3xl font-bold leading-none text-white shadow-lg transition hover:scale-105 md:right-8"
-          aria-label="Add to itinerary"
-          title="Add to itinerary"
-        >
-          +
-        </Link>
-      )}
       <ol className="space-y-3">
         {groupEmptyDays(days, busy).map((group) => {
           if (group.kind === "empty") {
