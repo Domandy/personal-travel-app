@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { EXPENSE_CATEGORIES, ITINERARY_TYPE_META, type Expense, type ItineraryItem } from "../../shared/types";
 import { daysBetween, formatDay, formatTime } from "../lib/dates";
@@ -179,7 +179,7 @@ export function ItemRow({ item, to }: { item: ItineraryItem; to: string }) {
 }
 
 /** Full card for the single-day view. */
-export function ItemCard({ item, editTo, onDay }: { item: ItineraryItem; editTo?: string; onDay?: string }) {
+export function ItemCard({ item, editTo, onDay, memories }: { item: ItineraryItem; editTo?: string; onDay?: string; memories?: ReactNode }) {
   const [showMap, setShowMap] = useState(false);
   const status = useMapsStatus();
   const mappable =
@@ -272,6 +272,7 @@ export function ItemCard({ item, editTo, onDay }: { item: ItineraryItem; editTo?
           <p className="whitespace-pre-wrap text-[0.95rem]">{item.notes}</p>
         </div>
       )}
+      {memories}
       <CostList expenses={item.expenses ?? []} />
       {(item.confirmation || item.url || editTo || mappable || (item.mode && item.fromPlace && item.toPlace)) && (
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-black/10 pt-3">

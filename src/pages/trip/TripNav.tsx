@@ -5,6 +5,8 @@ const ICONS = {
   itinerary: "M3 6h4M3 12h4M3 18h4M10 6h11M10 12h11M10 18h7",
   // Rolling suitcase: pull handle, body with a strap, two wheels.
   packing: "M10 7.5V3h4v4.5M8 7.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9.5a2 2 0 0 1 2-2zM6 12.5h12M9 21.5h.01M15 21.5h.01",
+  // Photo with a sun and hills.
+  memories: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM21 16l-5-5-9 9",
   people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6",
   settings:
     "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
@@ -14,8 +16,9 @@ const ICONS = {
 const TINTS = {
   itinerary: { bg: "#DDEFD9", on: "#7FB77E", ink: "#173D2A" },
   packing: { bg: "#FFF0B3", on: "#F5C45E", ink: "#4A3600" },
-  people: { bg: "#FFE3CF", on: "#FFB27A", ink: "#5A2E10" },
-  settings: { bg: "#E4DEFF", on: "#B4A9F0", ink: "#2E2560" },
+  memories: { bg: "#FFE3CF", on: "#FFB27A", ink: "#5A2E10" },
+  people: { bg: "#E4DEFF", on: "#B4A9F0", ink: "#2E2560" },
+  settings: { bg: "#F2F2F5", on: "#D0D2DA", ink: "#3F414E" },
 } as const;
 
 type Key = keyof typeof ICONS;
@@ -34,6 +37,7 @@ function useSections(trip: TripWithRole) {
   const list: { key: Key; to: string; label: string; end?: boolean }[] = [
     { key: "itinerary", to: base, label: "Itinerary", end: true },
     { key: "packing", to: `${base}/packing`, label: "Packing" },
+    { key: "memories", to: `${base}/memories`, label: "Memories" },
     { key: "people", to: `${base}/people`, label: "People" },
     ...(canManage(trip.role) ? [{ key: "settings" as Key, to: `${base}/settings`, label: "Settings" }] : []),
   ];
@@ -53,7 +57,7 @@ export function TripBottomNav({ trip }: { trip: TripWithRole }) {
       <ul className="mx-auto flex max-w-md justify-around">
         {list.map((s) => (
           <li key={s.key}>
-            <NavLink to={s.to} end={s.end} className="flex min-w-16 flex-col items-center gap-1 text-xs font-semibold text-muted">
+            <NavLink to={s.to} end={s.end} className="flex min-w-14 flex-col items-center gap-1 text-xs font-semibold text-muted sm:min-w-16">
               {({ isActive }) => {
                 const on = active(s, isActive);
                 const t = TINTS[s.key];

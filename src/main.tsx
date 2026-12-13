@@ -16,6 +16,7 @@ import { Day } from "./pages/trip/Day";
 import { ItemEditor } from "./pages/trip/ItemEditor";
 import { People } from "./pages/trip/People";
 import { Settings } from "./pages/trip/Settings";
+import { Memories } from "./pages/trip/Memories";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -44,6 +45,7 @@ const router = createBrowserRouter([
           { path: "itinerary/new", element: <ItemEditor /> },
           { path: "itinerary/:itemId", element: <ItemEditor /> },
           { path: "packing", element: <Packing /> },
+          { path: "memories", element: <Memories /> },
           { path: "people", element: <People /> },
           { path: "settings", element: <Settings /> },
         ],

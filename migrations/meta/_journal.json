@@ -57,6 +57,13 @@
       "when": 1797153881581,
       "tag": "0007_trip_parts",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797157632989,
+      "tag": "0008_memories",
+      "breakpoints": true
     }
   ]
 }

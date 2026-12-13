@@ -1,6 +1,8 @@
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
+  /** Photos and videos (R2). Optional so the app still runs before a bucket exists. */
+  MEDIA?: R2Bucket;
   APP_ENV: "development" | "uat" | "production";
   /** e.g. myteam.cloudflareaccess.com */
   ACCESS_TEAM_DOMAIN: string;
