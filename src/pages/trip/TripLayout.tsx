@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { Link, Outlet } from "react-router";
 import { tripColor } from "../../../shared/palette";
 import { pickScene } from "../../../shared/scenes";
@@ -6,9 +7,25 @@ import { TripScene, sceneLabel } from "../../components/TripScene";
 import { ErrorState, Loading } from "../../components/ui";
 import { useTrip } from "./useTrip";
 import { TripBottomNav } from "./TripNav";
+import { TripDockCard } from "./TripDockCard";
+
+/** True once the element has scrolled up out of view. */
+function useScrolledPast<T extends Element>() {
+  const ref = useRef<T>(null);
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setPast(!e.isIntersecting && e.boundingClientRect.top < 0));
+    io.observe(el);
+    return () => io.disconnect();
+  });
+  return [ref, past] as const;
+}
 
 export function TripLayout() {
   const trip = useTrip();
+  const [bannerRef, docked] = useScrolledPast<HTMLElement>();
   if (trip.isPending) return <Loading label="Opening trip" />;
   if (trip.isError)
     return (
@@ -34,7 +51,7 @@ export function TripLayout() {
         </svg>
         All trips
       </Link>
-      <header className="overflow-hidden rounded-2xl shadow-[var(--shadow-hard-sm)]" style={{ background: c.band, color: c.ink }}>
+      <header ref={bannerRef} className="overflow-hidden rounded-2xl shadow-[var(--shadow-hard-sm)]" style={{ background: c.band, color: c.ink }}>
         <div className="aspect-[16/7] sm:aspect-[16/5] md:aspect-auto md:h-44">
           <TripScene scene={scene} colors={c} label={sceneLabel(scene)} />
         </div>
@@ -52,6 +69,7 @@ export function TripLayout() {
         </div>
       </header>
 
+      <TripDockCard trip={t} visible={docked} />
       <Outlet context={t} />
       <TripBottomNav trip={t} />
     </div>
