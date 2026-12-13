@@ -28,10 +28,11 @@ export function Day() {
   const n = dayNumber(day, trip.startDate, trip.endDate);
   const base = `/trips/${trip.id}`;
   const editable = canEdit(trip.role);
-  // Up to five days around the current one for the day picker.
+  // A week around the current day for the day picker.
   const at = Math.max(0, idx);
-  const from = Math.max(0, Math.min(at - 2, days.length - 5));
-  const strip = idx >= 0 ? days.slice(from, from + 5) : [day];
+  const from = Math.max(0, Math.min(at - 3, days.length - 7));
+  const strip = idx >= 0 ? days.slice(from, from + 7) : [day];
+  const planned = new Set(items.data.map((i) => i.day));
 
   return (
     <div className="space-y-5">
@@ -64,28 +65,29 @@ export function Day() {
         )}
       </div>
 
-      <nav aria-label="Days" className="flex items-center gap-1.5">
+      <nav aria-label="Days" className="flex items-center gap-1">
         <Link to={prev ? `${base}/day/${prev}` : "#"} aria-disabled={!prev} aria-label="Previous day" className={`grid h-11 w-8 shrink-0 place-items-center text-muted ${prev ? "" : "pointer-events-none opacity-30"}`}>
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="m15 18-6-6 6-6" />
           </svg>
         </Link>
-        <ol className="flex flex-1 justify-between gap-1">
+        <ol className="flex flex-1 justify-between rounded-2xl bg-ink/[0.04] p-1">
           {strip.map((d) => {
             const on = d === day;
             const inTrip = dayNumber(d, trip.startDate, trip.endDate) != null;
             return (
-              <li key={d}>
+              <li key={d} className="flex-1">
                 <Link
                   to={`${base}/day/${d}`}
                   aria-current={on ? "date" : undefined}
-                  aria-label={`${formatWeekday(d)} ${formatDayMonth(d)}`}
-                  className={`flex h-[3.25rem] w-11 flex-col items-center justify-center rounded-full font-mono leading-none transition-colors ${
-                    on ? "bg-tangerine text-[#3f2a1a] shadow-[0_6px_14px_rgb(255_159_90/0.45)]" : inTrip ? "bg-ink text-white" : "bg-card text-muted shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
-                  }`}
+                  aria-label={`${formatWeekday(d)} ${formatDayMonth(d)}${planned.has(d) ? ", has plans" : ""}`}
+                  className={`flex min-h-[3.25rem] flex-col items-center justify-center rounded-xl leading-none tabular-nums transition ${
+                    on ? "bg-card shadow-[0_2px_8px_rgb(63_65_78/0.1)]" : "hover:bg-card/60"
+                  } ${inTrip || on ? "" : "opacity-50"}`}
                 >
-                  <span className="text-[0.625rem] font-bold uppercase">{formatWeekday(d).slice(0, 2)}</span>
-                  <span className="mt-0.5 text-base font-extrabold">{Number(d.slice(8, 10))}</span>
+                  <span className={`text-[0.6875rem] font-semibold ${on ? "text-ink" : "text-muted"}`}>{formatWeekday(d).slice(0, 1)}</span>
+                  <span className={`mt-1 text-base ${on ? "font-extrabold" : "font-semibold"}`}>{Number(d.slice(8, 10))}</span>
+                  <span aria-hidden className={`mt-1 h-1 w-1 rounded-full ${planned.has(d) ? "bg-leaf" : "bg-transparent"}`} />
                 </Link>
               </li>
             );
