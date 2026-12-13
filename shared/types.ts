@@ -58,11 +58,11 @@ export const canManage = (role: Role) => role === "owner";
 export type ItineraryType = "travel" | "activity" | "food" | "stay" | "note";
 
 export const ITINERARY_TYPE_META: Record<ItineraryType, { label: string; code: string }> = {
-  travel: { label: "Travel", code: "TRVL" },
-  activity: { label: "Activity", code: "DO" },
-  food: { label: "Food & drink", code: "EAT" },
-  stay: { label: "Stay", code: "STAY" },
-  note: { label: "Note", code: "NOTE" },
+  travel: { label: "Travel", code: "Travel" },
+  activity: { label: "Activity", code: "Activity" },
+  food: { label: "Food & drink", code: "Food" },
+  stay: { label: "Stay", code: "Stay" },
+  note: { label: "Note", code: "Note" },
 };
 
 export interface ItineraryItem {

@@ -4,7 +4,6 @@ import { pickScene } from "../../../shared/scenes";
 import { canManage, type TripWithRole } from "../../../shared/types";
 import { formatRange, tripCountdown } from "../../lib/dates";
 import { TripScene, sceneLabel } from "../../components/TripScene";
-import { RoleStamp } from "../../components/ui";
 
 const ICONS = {
   itinerary: "M3 6h4M3 12h4M3 18h4M10 6h11M10 12h11M10 18h7",
@@ -94,12 +93,7 @@ export function TripSidebar({ trip }: { trip: TripWithRole }) {
           <TripScene scene={scene} colors={c} label={sceneLabel(scene)} />
         </div>
         <div className="space-y-1 px-4 pb-4 pt-3">
-          <div className="flex items-start justify-between gap-2">
-            <h1 className="text-2xl font-extrabold leading-tight tracking-tight">{trip.name}</h1>
-            <span className="mt-1 shrink-0">
-              <RoleStamp role={trip.role} />
-            </span>
-          </div>
+          <h1 className="text-2xl font-extrabold leading-tight tracking-tight">{trip.name}</h1>
           {trip.destination && <p className="text-sm font-semibold opacity-90">{trip.destination}</p>}
           <p className="font-mono text-sm font-semibold opacity-90">{trip.startDate ? formatRange(trip.startDate, trip.endDate) : "Dates to be decided"}</p>
           {(countdown || trip.archived) && (

@@ -73,27 +73,23 @@ export function Itinerary() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="label">
-          {items.data.length} plan{items.data.length === 1 ? "" : "s"} over{" "}
-          {days.length} day{days.length === 1 ? "" : "s"}
-        </p>
-        <div className="flex gap-2">
-          {days.includes(today) && (
-            <Link to={`${base}/day/${today}`} className="btn min-h-9 text-sm">
-              Today
-            </Link>
-          )}
-          {editable && (
-            <Link
-              to={`${base}/itinerary/new`}
-              className="btn btn-accent min-h-9 text-sm"
-            >
-              + Add
-            </Link>
-          )}
+      {days.includes(today) && (
+        <div className="flex justify-end">
+          <Link to={`${base}/day/${today}`} className="btn min-h-9 text-sm">
+            Today
+          </Link>
         </div>
-      </div>
+      )}
+      {editable && (
+        <Link
+          to={`${base}/itinerary/new`}
+          className="fixed bottom-24 right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-ink text-3xl font-bold leading-none text-white shadow-lg transition hover:scale-105 md:bottom-8 md:right-8"
+          aria-label="Add to itinerary"
+          title="Add to itinerary"
+        >
+          +
+        </Link>
+      )}
       <ol className="space-y-3">
         {groupEmptyDays(days, busy).map((group) => {
           if (group.kind === "empty") {
@@ -158,7 +154,7 @@ export function Itinerary() {
               className={`card grid grid-cols-[3.75rem_1fr] overflow-hidden sm:grid-cols-[4.5rem_1fr] ${isToday ? "ring-2 ring-tangerine ring-offset-2 ring-offset-paper" : ""}`}
             >
               <div
-                className="flex flex-col items-center justify-between gap-2 py-3"
+                className="flex flex-col items-center py-3"
                 style={{ background: tab.bg, color: tab.ink }}
               >
                 <Link
@@ -179,18 +175,8 @@ export function Itinerary() {
                     {formatDay(day)}
                   </span>
                 </Link>
-                {editable && (
-                  <Link
-                    to={`${base}/itinerary/new?day=${day}`}
-                    className="flex h-11 w-11 items-center justify-center rounded-full bg-white/70 text-xl font-bold leading-none hover:bg-white"
-                    aria-label={`Add to ${formatWeekday(day)} ${formatDay(day)}`}
-                    title="Add to this day"
-                  >
-                    +
-                  </Link>
-                )}
               </div>
-              <div className="min-w-0 px-3 py-2 sm:px-4">
+              <div className={`relative min-w-0 px-3 pt-2 sm:px-4 ${editable ? "pb-10" : "pb-2"}`}>
                 {stays.map((s) => (
                   <Link
                     key={s.id}
@@ -228,6 +214,18 @@ export function Itinerary() {
                   !stays.length && (
                     <p className="py-3 text-sm text-muted">Nothing planned</p>
                   )
+                )}
+                {editable && (
+                  <Link
+                    to={`${base}/itinerary/new?day=${day}`}
+                    className="group absolute bottom-0 right-0 flex h-11 w-11 items-center justify-center"
+                    aria-label={`Add to ${formatWeekday(day)} ${formatDay(day)}`}
+                    title="Add to this day"
+                  >
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full border border-line-strong text-base font-bold leading-none text-muted transition group-hover:border-ink group-hover:bg-ink group-hover:text-white">
+                      +
+                    </span>
+                  </Link>
                 )}
               </div>
             </li>

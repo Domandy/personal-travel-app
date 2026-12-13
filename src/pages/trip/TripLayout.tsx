@@ -3,7 +3,7 @@ import { tripColor } from "../../../shared/palette";
 import { pickScene } from "../../../shared/scenes";
 import { formatRange, tripCountdown } from "../../lib/dates";
 import { TripScene, sceneLabel } from "../../components/TripScene";
-import { ErrorState, Loading, RoleStamp } from "../../components/ui";
+import { ErrorState, Loading } from "../../components/ui";
 import { useTrip } from "./useTrip";
 import { TripBottomNav, TripSidebar } from "./TripNav";
 
@@ -43,12 +43,7 @@ export function TripLayout() {
           <TripScene scene={scene} colors={c} label={sceneLabel(scene)} />
         </div>
         <div className="space-y-1 px-5 pb-4 pt-3">
-          <div className="flex items-start justify-between gap-3">
-            <h1 className="text-3xl font-extrabold leading-tight tracking-tight">{t.name}</h1>
-            <span className="mt-1.5 rounded-full bg-white/90 leading-none">
-              <RoleStamp role={t.role} />
-            </span>
-          </div>
+          <h1 className="text-3xl font-extrabold leading-tight tracking-tight">{t.name}</h1>
           <p className="font-mono text-sm font-semibold opacity-90">
             {[t.destination, t.startDate ? formatRange(t.startDate, t.endDate) : null].filter(Boolean).join(" · ") || "Dates to be decided"}
           </p>
