@@ -15,7 +15,7 @@ export function Layout() {
     >
       <header className="flex items-center justify-between py-3">
         <Link to="/" aria-label="Holiyays home" className="flex min-h-11 items-center gap-2.5">
-          <span className="inline-block h-6 w-6 rounded-[50%_50%_50%_8px] bg-leaf" aria-hidden />
+          <img src="/icon.svg" alt="" className="h-8 w-8" width="32" height="32" />
           <span className="text-[1.15rem] font-extrabold tracking-[0.01em]">Holiyays</span>
         </Link>
         <Link
