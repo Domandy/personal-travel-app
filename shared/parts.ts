@@ -6,7 +6,7 @@
  */
 
 /** What can be tagged with parts. Add new features here. */
-export const PART_SUBJECTS = ["itinerary", "packing", "member", "memory"] as const;
+export const PART_SUBJECTS = ["itinerary", "packing", "member", "memory", "job"] as const;
 export type PartSubject = (typeof PART_SUBJECTS)[number];
 
 export interface TripPart {

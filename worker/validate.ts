@@ -176,6 +176,27 @@ export function parsePackingItem(body: unknown, partial: boolean) {
   return out;
 }
 
+/** Validates a job (create) or a partial one (update). Assignee and parts are checked by the route. */
+export function parseJob(body: unknown, partial: boolean) {
+  if (!body || typeof body !== "object") throw bad("Expected a JSON object");
+  const b = body as Record<string, unknown>;
+  const out: { title?: string; notes?: string | null; dueDate?: string | null; assigneeEmail?: string | null; done?: boolean } = {};
+  if (!partial || "title" in b) {
+    const title = optionalString(b.title, "Job", 160);
+    if (!title) throw bad("Say what needs doing");
+    out.title = title;
+  }
+  if ("notes" in b) out.notes = optionalString(b.notes, "Notes", 2000);
+  if ("dueDate" in b) out.dueDate = optionalDate(b.dueDate, "Due date");
+  if ("assigneeEmail" in b) {
+    const e = optionalString(b.assigneeEmail, "Assignee", 254);
+    if (e && !EMAIL.test(e)) throw bad("Assignee must be an email");
+    out.assigneeEmail = e ? e.toLowerCase() : null;
+  }
+  if ("done" in b) out.done = !!b.done;
+  return out;
+}
+
 /** Validates details against the mode. Travel plans carry a mode and details; stays carry accommodation details. */
 export function resolveTravel(type: string, mode: TravelMode | null | undefined, details: unknown) {
   if (type === "stay") {
