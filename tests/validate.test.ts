@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTrip, parseEmail, parseRole, checkDateOrder, resolveTravel } from "../worker/validate";
+import { parseTrip, parseEmail, parseRole, checkDateOrder, resolveTravel, parsePackingItem } from "../worker/validate";
 
 describe("trip validation", () => {
   it("requires a name on create but not on update", () => {
@@ -83,5 +83,12 @@ describe("stay details", () => {
   });
   it("stores no details for an empty stay", () => {
     expect(resolveTravel("stay", null, {})).toEqual({ mode: null, details: null });
+  });
+});
+
+describe("packing items", () => {
+  it("accepts a to-buy flag", () => {
+    expect(parsePackingItem({ name: "Sunscreen", toBuy: true }, false)).toEqual({ name: "Sunscreen", toBuy: true });
+    expect(parsePackingItem({ toBuy: false }, true)).toEqual({ toBuy: false });
   });
 });

@@ -165,6 +165,8 @@ export const packingItems = sqliteTable(
     category: text("category").notNull().default("other"),
     quantity: integer("quantity").notNull().default(1),
     packed: integer("packed", { mode: "boolean" }).notNull().default(false),
+    /** Still needs buying before the trip. */
+    toBuy: integer("to_buy", { mode: "boolean" }).notNull().default(false),
     createdBy: text("created_by").notNull(),
     ...timestamps,
   },

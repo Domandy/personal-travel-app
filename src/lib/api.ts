@@ -76,9 +76,9 @@ export const api = {
   deleteItem: (tripId: string, itemId: string) => request(`/trips/${tripId}/itinerary/${itemId}`, { method: "DELETE" }),
 
   packing: (tripId: string) => request<PackingList[]>(`/trips/${tripId}/packing`),
-  addPackingItem: (tripId: string, listId: string, input: { name: string; category: string; quantity?: number; partIds?: string[] }) =>
+  addPackingItem: (tripId: string, listId: string, input: { name: string; category: string; quantity?: number; toBuy?: boolean; partIds?: string[] }) =>
     request<PackingItem>(`/trips/${tripId}/packing/lists/${encodeURIComponent(listId)}/items`, { method: "POST", body: body(input) }),
-  updatePackingItem: (tripId: string, itemId: string, input: Partial<Pick<PackingItem, "name" | "category" | "quantity" | "packed" | "partIds">>) =>
+  updatePackingItem: (tripId: string, itemId: string, input: Partial<Pick<PackingItem, "name" | "category" | "quantity" | "packed" | "toBuy" | "partIds">>) =>
     request<PackingItem>(`/trips/${tripId}/packing/items/${itemId}`, { method: "PATCH", body: body(input) }),
   deletePackingItem: (tripId: string, itemId: string) => request(`/trips/${tripId}/packing/items/${itemId}`, { method: "DELETE" }),
   unpackAll: (tripId: string, listId: string) =>
