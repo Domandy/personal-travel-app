@@ -165,10 +165,38 @@ export const packingItems = sqliteTable(
     category: text("category").notNull().default("other"),
     quantity: integer("quantity").notNull().default(1),
     packed: integer("packed", { mode: "boolean" }).notNull().default(false),
+    /** Still needs buying before the trip. */
+    toBuy: integer("to_buy", { mode: "boolean" }).notNull().default(false),
     createdBy: text("created_by").notNull(),
     ...timestamps,
   },
   (t) => [index("packing_items_list_idx").on(t.listId)],
+);
+
+/**
+ * Jobs to do before or during a trip, like "book accommodation" or "organise
+ * visas". One list per trip; owners and participants can change it.
+ */
+export const jobs = sqliteTable(
+  "jobs",
+  {
+    id: text("id").primaryKey(),
+    tripId: text("trip_id")
+      .notNull()
+      .references(() => trips.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    notes: text("notes"),
+    /** YYYY-MM-DD in the trip's local time. */
+    dueDate: text("due_date"),
+    /** Who's doing it. Any owner or participant on the trip. */
+    assigneeEmail: text("assignee_email"),
+    done: integer("done", { mode: "boolean" }).notNull().default(false),
+    doneBy: text("done_by"),
+    doneAt: text("done_at"),
+    createdBy: text("created_by").notNull(),
+    ...timestamps,
+  },
+  (t) => [index("jobs_trip_idx").on(t.tripId)],
 );
 
 /** Someone's own vehicles, reusable across trips. */

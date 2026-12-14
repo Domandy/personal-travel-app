@@ -11,6 +11,7 @@ import { Profile } from "./pages/Profile";
 import { Vehicles, VehicleDetail } from "./pages/Vehicles";
 import { TripLayout } from "./pages/trip/TripLayout";
 import { Packing } from "./pages/trip/Packing";
+import { Jobs } from "./pages/trip/Jobs";
 import { Itinerary } from "./pages/trip/Itinerary";
 import { Day } from "./pages/trip/Day";
 import { ItemEditor } from "./pages/trip/ItemEditor";
@@ -44,6 +45,7 @@ const router = createBrowserRouter([
           { path: "day/:date", element: <Day /> },
           { path: "itinerary/new", element: <ItemEditor /> },
           { path: "itinerary/:itemId", element: <ItemEditor /> },
+          { path: "jobs", element: <Jobs /> },
           { path: "packing", element: <Packing /> },
           { path: "memories", element: <Memories /> },
           { path: "people", element: <People /> },

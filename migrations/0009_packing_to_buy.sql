@@ -1,0 +1,1 @@
+ALTER TABLE `packing_items` ADD `to_buy` integer DEFAULT false NOT NULL;

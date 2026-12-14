@@ -224,6 +224,8 @@ export interface PackingItem {
   category: PackingCategory;
   quantity: number;
   packed: boolean;
+  /** Flagged as still needing to be bought. */
+  toBuy: boolean;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -238,6 +240,38 @@ export interface PackingList {
   ownerName: string | null;
   canEdit: boolean;
   items: PackingItem[];
+}
+
+/** Something to do for a trip, like booking accommodation or organising visas. */
+export interface Job {
+  id: string;
+  tripId: string;
+  title: string;
+  notes: string | null;
+  /** YYYY-MM-DD, optional. */
+  dueDate: string | null;
+  assigneeEmail: string | null;
+  done: boolean;
+  doneBy: string | null;
+  doneAt: string | null;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  /** Parts it's for. Empty means the whole trip. */
+  partIds: string[];
+}
+
+export type JobInput = Pick<Job, "title" | "notes" | "dueDate" | "assigneeEmail" | "done" | "partIds">;
+
+/** Open jobs first, then by due date (undated last), then oldest first. */
+export function compareJobs(a: Pick<Job, "done" | "dueDate" | "createdAt">, b: Pick<Job, "done" | "dueDate" | "createdAt">): number {
+  if (a.done !== b.done) return a.done ? 1 : -1;
+  if (a.dueDate !== b.dueDate) {
+    if (!a.dueDate) return 1;
+    if (!b.dueDate) return -1;
+    return a.dueDate < b.dueDate ? -1 : 1;
+  }
+  return a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0;
 }
 
 export interface PlaceResult {
