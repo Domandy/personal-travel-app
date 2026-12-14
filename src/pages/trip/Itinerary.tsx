@@ -20,13 +20,15 @@ const TAB_COLOURS = [
   { bg: "#E4DEFF", ink: "#3B3170" },
 ];
 const TODAY_TAB = { bg: "#FF9F5A", ink: "#3F1E06" };
-import { useItinerary } from "./itineraryQueries";
+import { useItinerary, useWeather } from "./itineraryQueries";
+import { TabWeather, WeatherCredit } from "../../components/Weather";
 import { PartStamp, usePartView } from "./parts";
 import { Fragment } from "react";
 
 export function Itinerary() {
   const { viewTrip: trip, part, plansInView } = usePartView();
   const items = useItinerary(trip.id);
+  const weather = useWeather(trip.id);
   if (items.isPending) return <Loading label="Loading itinerary" />;
   if (items.isError) return <ErrorState error={items.error} />;
 
@@ -118,6 +120,7 @@ export function Itinerary() {
           );
         })}
       </ol>
+      {Object.values(weather.data?.days ?? {}).some((w) => w.status === "ok") && <WeatherCredit />}
     </div>
   );
 
@@ -205,6 +208,7 @@ export function Itinerary() {
               {isToday ? "Today" : n ? `Day ${n}` : "Extra"}
             </span>
           </Link>
+          <TabWeather weather={weather.data?.days[day]} />
         </div>
         <div
           className={`relative min-w-0 px-3 pt-2 sm:px-4 ${editable ? "pb-10" : "pb-2"}`}

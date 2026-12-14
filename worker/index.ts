@@ -13,6 +13,7 @@ import { jobRoutes } from "./routes/jobs";
 import { vehicleRoutes } from "./routes/vehicles";
 import { mapRoutes } from "./routes/maps";
 import { memoryRoutes } from "./routes/memories";
+import { weatherRoutes } from "./routes/weather";
 import { canonicalRedirect } from "./canonical";
 import type { AppEnv } from "./env";
 
@@ -42,6 +43,7 @@ const api = new Hono<AppEnv>()
   .route("/trips", packingRoutes)
   .route("/trips", jobRoutes)
   .route("/trips", memoryRoutes)
+  .route("/trips", weatherRoutes)
   .route("/vehicles", vehicleRoutes)
   .route("/maps", mapRoutes);
 
