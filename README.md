@@ -4,7 +4,7 @@ A personal travel planner: trips, itineraries, packing lists, and the people com
 
 - **Owners** (you and your partner) create trips and invite people.
 - **Participants** can edit a trip and get their own packing list.
-- **Followers** can view a trip but not change it.
+- **Followers** see the itinerary overview only (no costs, bookings, notes, jobs, packing or people). Owners can also let them see memories.
 
 Feature backlog lives in [GitHub issues](https://github.com/Domandy/personal-travel-app/issues).
 

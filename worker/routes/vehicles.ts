@@ -55,6 +55,8 @@ export const vehicleRoutes = new Hono<AppEnv>()
       .where(and(eq(tripMembers.tripId, tripId), eq(tripMembers.email, c.get("email"))))
       .get();
     if (!me) throw new HTTPException(404, { message: "Trip not found" });
+    // Only people who can edit plans pick vehicles.
+    if (me.role === "follower") throw new HTTPException(403, { message: "You don't have permission to see that on this trip" });
     const rows = await db
       .select({ id: vehicles.id, name: vehicles.name, kind: vehicles.kind, powertrain: vehicles.powertrain, ownerEmail: vehicles.ownerEmail })
       .from(vehicles)

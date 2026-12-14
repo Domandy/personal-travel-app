@@ -1,0 +1,1 @@
+ALTER TABLE `trips` ADD `followers_see_memories` integer DEFAULT false NOT NULL;

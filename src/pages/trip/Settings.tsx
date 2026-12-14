@@ -17,6 +17,7 @@ export function Settings() {
     qc.invalidateQueries({ queryKey: ["trips"] });
   };
   const update = useMutation({ mutationFn: (v: Parameters<typeof api.updateTrip>[1]) => api.updateTrip(trip.id, v), onSuccess: refresh });
+  const sharing = useMutation({ mutationFn: (on: boolean) => api.setSharing(trip.id, { followersSeeMemories: on }), onSuccess: refresh });
   const archive = useMutation({ mutationFn: () => api.archiveTrip(trip.id, !trip.archived), onSuccess: refresh });
   const del = useMutation({
     mutationFn: () => api.deleteTrip(trip.id),
@@ -33,6 +34,21 @@ export function Settings() {
         <TripForm initial={trip} submitLabel={update.isSuccess ? "Saved" : "Save changes"} onSubmit={(v) => update.mutate(v)} pending={update.isPending} error={update.error} />
       </section>
       <PartsEditor trip={trip} />
+      <section className="card space-y-3 p-5">
+        <h2 className="font-display text-2xl">What followers see</h2>
+        <p className="text-muted">Followers always see the itinerary overview: what's on, when and where. They don't see costs, bookings, notes, jobs, packing or people.</p>
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold">
+          <input
+            type="checkbox"
+            className="h-5 w-5 accent-[var(--color-ink)]"
+            checked={sharing.isPending ? sharing.variables : trip.followersSeeMemories}
+            disabled={sharing.isPending}
+            onChange={(e) => sharing.mutate(e.target.checked)}
+          />
+          Let followers see memories (photos, videos and notes)
+        </label>
+        <FormError error={sharing.error} />
+      </section>
       <section className="card space-y-3 p-5">
         <h2 className="font-display text-2xl">{trip.archived ? "Unarchive" : "Archive"}</h2>
         <p className="text-muted">{trip.archived ? "Move this trip back into your main list." : "Tuck this trip away at the bottom of your list. Nothing is deleted."}</p>
