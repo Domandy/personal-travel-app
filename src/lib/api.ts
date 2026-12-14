@@ -1,4 +1,4 @@
-import type { ChargerResult, PlaceResult, PlaceSuggestion, RouteResult, ExpenseInput, Vehicle, VehicleSummary, VehicleUse, PackingItem, PackingList, Job, JobInput, ItineraryInput, ItineraryItem, Me, Member, Role, TripDetail, TripInput, TripWithRole } from "../../shared/types";
+import type { ChargerResult, PlaceResult, PlaceSuggestion, RouteResult, ExpenseInput, Vehicle, VehicleSummary, VehicleUse, PackingItem, PackingList, Job, JobInput, ItineraryInput, ItineraryItem, InviteEmailStatus, Me, Member, Role, TripDetail, TripInput, TripWithRole } from "../../shared/types";
 import type { TripPart } from "../../shared/parts";
 import type { Memory, MemoryKind } from "../../shared/memories";
 
@@ -64,7 +64,9 @@ export const api = {
 
   members: (tripId: string) => request<Member[]>(`/trips/${tripId}/members`),
   invite: (tripId: string, email: string, role: Role, partIds: string[] = []) =>
-    request<Member[]>(`/trips/${tripId}/members`, { method: "POST", body: body({ email, role, partIds }) }),
+    request<{ members: Member[]; email: InviteEmailStatus }>(`/trips/${tripId}/members`, { method: "POST", body: body({ email, role, partIds }) }),
+  resendInvite: (tripId: string, email: string) =>
+    request<{ email: InviteEmailStatus }>(`/trips/${tripId}/members/${encodeURIComponent(email)}/invite`, { method: "POST" }),
   updateMember: (tripId: string, email: string, input: { role?: Role; partIds?: string[] }) =>
     request<Member[]>(`/trips/${tripId}/members/${encodeURIComponent(email)}`, { method: "PATCH", body: body(input) }),
   removeMember: (tripId: string, email: string) =>

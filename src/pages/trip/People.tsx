@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useOutletContext } from "react-router";
-import { ROLE_HINTS, ROLE_LABELS, canManage, type Member, type Role, type TripDetail } from "../../../shared/types";
+import { ROLE_HINTS, ROLE_LABELS, canManage, type InviteEmailStatus, type Member, type Role, type TripDetail } from "../../../shared/types";
 import { api } from "../../lib/api";
 import { useMe } from "../../lib/useMe";
 import { Field, FormError, Loading, ErrorState, RoleStamp } from "../../components/ui";
@@ -11,16 +11,20 @@ const ROLES: Role[] = ["owner", "participant", "follower"];
 
 function InviteForm({ trip }: { trip: TripDetail }) {
   const qc = useQueryClient();
+  const me = useMe();
+  const emailInvites = Boolean(me.data?.emailInvites);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("participant");
   const [partIds, setPartIds] = useState<string[]>([]);
   const [invited, setInvited] = useState<string | null>(null);
+  const [emailStatus, setEmailStatus] = useState<InviteEmailStatus>(null);
   const [copied, setCopied] = useState(false);
   const invite = useMutation({
     mutationFn: () => api.invite(trip.id, email, role, role === "owner" ? [] : partIds),
-    onSuccess: (members) => {
+    onSuccess: ({ members, email: status }) => {
       qc.setQueryData(["members", trip.id], members);
       setInvited(email.trim().toLowerCase());
+      setEmailStatus(status);
       setEmail("");
     },
   });
@@ -71,11 +75,26 @@ function InviteForm({ trip }: { trip: TripDetail }) {
         </div>
       )}
       <FormError error={invite.error} />
-      <button className="btn btn-primary w-full" disabled={invite.isPending}>{invite.isPending ? "Adding…" : "Add to trip"}</button>
-      {invited && (
+      <button className="btn btn-primary w-full" disabled={invite.isPending}>
+        {invite.isPending ? (emailInvites ? "Sending invite…" : "Adding…") : emailInvites ? "Add and email invite" : "Add to trip"}
+      </button>
+      {emailInvites && !invited && (
+        <p className="text-sm text-muted">We'll email them a link to the trip, with who invited them and what they can do.</p>
+      )}
+      {invited && emailStatus === "sent" && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ok bg-ok/5 p-3 text-sm">
+          <p>
+            Invite emailed to <strong>{invited}</strong>. They sign in with that email.
+          </p>
+          <button type="button" className="btn min-h-11" onClick={copy}>{copied ? "Copied" : "Copy link"}</button>
+        </div>
+      )}
+      {invited && emailStatus !== "sent" && (
         <div className="space-y-3 rounded-lg border border-ok bg-ok/5 p-3 text-sm">
           <p>
-            <strong>{invited}</strong> can now open this trip. Send them the link so they know it's there. They sign in with that email.
+            <strong>{invited}</strong> can now open this trip.{" "}
+            {emailStatus === "failed" ? "The invite email didn't send, so share the link yourself." : "Send them the link so they know it's there."} They
+            sign in with that email.
           </p>
           <div className="flex flex-wrap gap-2">
             {mailto && <a className="btn" href={mailto}>Email the link</a>}
@@ -87,7 +106,35 @@ function InviteForm({ trip }: { trip: TripDetail }) {
   );
 }
 
-function MemberRow({ member, trip, me }: { member: Member; trip: TripDetail; me: string }) {
+function ResendInvite({ trip, email }: { trip: TripDetail; email: string }) {
+  const [sent, setSent] = useState(false);
+  const resend = useMutation({
+    mutationFn: () => api.resendInvite(trip.id, email),
+    onSuccess: () => {
+      setSent(true);
+      setTimeout(() => setSent(false), 4000);
+    },
+  });
+  return (
+    <>
+      <button
+        className="label min-h-11 hover:text-ink disabled:opacity-60"
+        onClick={() => resend.mutate()}
+        disabled={resend.isPending || sent}
+        aria-label={`Resend invite to ${email}`}
+      >
+        {resend.isPending ? "Sending…" : sent ? "Invite sent ✓" : "Resend invite"}
+      </button>
+      {resend.error && (
+        <div className="order-last basis-full">
+          <FormError error={resend.error} />
+        </div>
+      )}
+    </>
+  );
+}
+
+function MemberRow({ member, trip, me, emailInvites }: { member: Member; trip: TripDetail; me: string; emailInvites: boolean }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const manage = canManage(trip.role);
@@ -158,7 +205,8 @@ function MemberRow({ member, trip, me }: { member: Member; trip: TripDetail; me:
         />
       )}
       {(manage || isMe) && (
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+          {manage && !isMe && !member.joinedAt && emailInvites && !confirming && <ResendInvite trip={trip} email={member.email} />}
           {confirming ? (
             <>
               <button className="btn btn-ghost min-h-9 text-sm" onClick={() => setConfirming(false)}>Cancel</button>
@@ -193,7 +241,7 @@ export function People() {
         ) : (
           <ul className="divide-y divide-dashed divide-rule">
             {members.data.map((m) => (
-              <MemberRow key={m.email} member={m} trip={trip} me={me.data?.email ?? ""} />
+              <MemberRow key={m.email} member={m} trip={trip} me={me.data?.email ?? ""} emailInvites={Boolean(me.data?.emailInvites)} />
             ))}
           </ul>
         )}

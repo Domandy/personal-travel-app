@@ -20,7 +20,12 @@ export interface Me {
   email: string;
   name: string | null;
   canCreateTrips: boolean;
+  /** True when the app can email invites itself. */
+  emailInvites?: boolean;
 }
+
+/** How an invite email went: sent, no email provider set up ("off"), or failed. Null when no email was due. */
+export type InviteEmailStatus = "sent" | "off" | "failed" | null;
 
 export interface Trip {
   id: string;

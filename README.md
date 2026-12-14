@@ -48,3 +48,11 @@ Each Worker also needs an `OWNER_EMAILS` secret (comma-separated emails allowed 
 and automatic distances, a `GOOGLE_MAPS_API_KEY` (Google Cloud key with Places API (New), Routes API and Map Tiles API enabled).
 `ORS_API_KEY` from [OpenRouteService](https://openrouteservice.org/dev/#/signup) is a free fallback used only when no Google key
 is set; it misses many Australian street addresses. Store these as GitHub repository secrets and the Deploy workflow copies them onto the Worker.
+
+### Invite emails
+
+Adding someone to a trip emails them an invite (trip name, who invited them, their role, and a link). It sends through
+[Resend](https://resend.com) from `invites@holiyays.app`: verify that domain in Resend and add a `RESEND_API_KEY` repository
+secret. A `send_email` binding named `EMAIL` (Cloudflare Email Service) is used instead when present. `EMAIL_FROM` overrides
+the sender. With neither set, invites still work and the People page offers a link to copy. The template is
+`shared/inviteEmail.ts`; it uses no images because the app sits behind Cloudflare Access.

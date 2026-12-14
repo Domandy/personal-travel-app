@@ -13,6 +13,12 @@ export interface Env {
   /** OpenRouteService key for place search and routing (secret). */
   GOOGLE_MAPS_API_KEY?: string;
   ORS_API_KEY?: string;
+  /** Cloudflare Email Service binding for invite emails. Optional; Resend is used when it's missing. */
+  EMAIL?: SendEmail;
+  /** Resend API key for invite emails (secret). Without a provider the app shows a copy-link box instead. */
+  RESEND_API_KEY?: string;
+  /** Sender, e.g. "Holiyays <invites@holiyays.app>". The domain must be verified with the provider. */
+  EMAIL_FROM?: string;
   /** Local development only: who you are signed in as. */
   DEV_USER_EMAIL?: string;
 }
