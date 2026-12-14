@@ -12,6 +12,7 @@ import { jobRoutes } from "./routes/jobs";
 import { vehicleRoutes } from "./routes/vehicles";
 import { mapRoutes } from "./routes/maps";
 import { memoryRoutes } from "./routes/memories";
+import { canonicalRedirect } from "./canonical";
 import type { AppEnv } from "./env";
 
 const api = new Hono<AppEnv>()
@@ -44,6 +45,7 @@ const api = new Hono<AppEnv>()
   .route("/maps", mapRoutes);
 
 const app = new Hono<AppEnv>()
+  .use("*", async (c, next) => canonicalRedirect(c.req.url, c.env.APP_HOST) ?? next())
   .route("/api", api)
   .onError((err, c) => {
     if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);

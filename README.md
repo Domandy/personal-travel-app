@@ -39,9 +39,13 @@ Deploys apply pending migrations before the new code goes live.
 
 ## Deploying
 
-- Merging to `main` deploys to **UAT** (`personal-travel-app-uat.dom-m-scott.workers.dev`).
-- Run the **Deploy** workflow manually with `production` to deploy to production
-  (`personal-travel-app.dom-m-scott.workers.dev`).
+- Merging to `main` deploys to **UAT** at https://uat.holiyays.app.
+- Run the **Deploy** workflow manually with `production` to deploy to production at https://holiyays.app.
+
+Both hostnames are Worker custom domains on the `holiyays.app` zone (set in the dashboard under Workers > Domains,
+not in `wrangler.jsonc`, so the deploy token needs no zone permissions). `APP_HOST` in `wrangler.jsonc` is the canonical
+hostname: `www.holiyays.app` and the old `*.workers.dev` URLs redirect there. Each Cloudflare Access app lists every
+hostname of its Worker, so sign-in works before the redirect.
 
 The workflow needs a `CLOUDFLARE_API_TOKEN` repository secret with Workers Scripts and D1 edit permissions.
 Each Worker also needs an `OWNER_EMAILS` secret (comma-separated emails allowed to create trips) and, for place search
