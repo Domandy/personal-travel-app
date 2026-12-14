@@ -43,7 +43,7 @@ function canSeeItem(list: List, access: TripAccess, partIds: string[]) {
 
 /** Loads a list and checks the caller may see (and optionally change) it. */
 async function loadList(db: DB, tripId: string, listId: string, email: string, change: boolean) {
-  const access = await tripAccess(db, tripId, email);
+  const access = await tripAccess(db, tripId, email, "follower", "packing:view");
   const role = access.role;
   const list = await db
     .select()
@@ -71,7 +71,7 @@ export const packingRoutes = new Hono<AppEnv>()
     const db = getDb(c.env);
     const tripId = c.req.param("tripId");
     const email = c.get("email");
-    const access = await tripAccess(db, tripId, email);
+    const access = await tripAccess(db, tripId, email, "follower", "packing:view");
     const role = access.role;
     await ensureLists(db, tripId, email, role);
 

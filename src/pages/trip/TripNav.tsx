@@ -1,5 +1,6 @@
 import { NavLink, useLocation } from "react-router";
-import { canManage, type TripWithRole } from "../../../shared/types";
+import type { TripDetail } from "../../../shared/types";
+import { can, type Permission } from "../../../shared/permissions";
 
 const ICONS = {
   itinerary: "M3 6h4M3 12h4M3 18h4M10 6h11M10 12h11M10 18h7",
@@ -34,25 +35,38 @@ function Icon({ k, className = "h-[22px] w-[22px]" }: { k: Key; className?: stri
   );
 }
 
-function useSections(trip: TripWithRole) {
+/** The permission each section needs; sections are hidden unless allowed. */
+export const SECTION_PERMISSION: Record<Key, Permission> = {
+  itinerary: "itinerary:view",
+  jobs: "jobs:view",
+  packing: "packing:view",
+  memories: "memories:view",
+  people: "people:view",
+  settings: "trip:manage",
+};
+
+function useSections(trip: TripDetail) {
   const { pathname } = useLocation();
   const base = `/trips/${trip.id}`;
-  const list: { key: Key; to: string; label: string; end?: boolean }[] = [
+  const all: { key: Key; to: string; label: string; end?: boolean }[] = [
     { key: "itinerary", to: base, label: "Itinerary", end: true },
     { key: "jobs", to: `${base}/jobs`, label: "Jobs" },
     { key: "packing", to: `${base}/packing`, label: "Packing" },
     { key: "memories", to: `${base}/memories`, label: "Memories" },
     { key: "people", to: `${base}/people`, label: "People" },
-    ...(canManage(trip.role) ? [{ key: "settings" as Key, to: `${base}/settings`, label: "Settings" }] : []),
+    { key: "settings", to: `${base}/settings`, label: "Settings" },
   ];
+  const list = all.filter((s) => can(trip, SECTION_PERMISSION[s.key]));
   // Day pages and the plan editor belong to the itinerary.
   const active = (s: (typeof list)[number], isActive: boolean) => isActive || (!!s.end && /\/(day|itinerary)\//.test(pathname));
   return { list, active };
 }
 
 /** The trip's sections live in a bottom nav on every screen size. */
-export function TripBottomNav({ trip }: { trip: TripWithRole }) {
+export function TripBottomNav({ trip }: { trip: TripDetail }) {
   const { list, active } = useSections(trip);
+  // Followers may only have the itinerary; a nav with one button adds nothing.
+  if (list.length < 2) return null;
   return (
     <nav
       aria-label="Trip sections"

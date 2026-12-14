@@ -125,7 +125,7 @@ export const memoryRoutes = new Hono<AppEnv>()
   .get("/:tripId/memories", async (c) => {
     const db = getDb(c.env);
     const tripId = c.req.param("tripId");
-    const access = await tripAccess(db, tripId, c.get("email"));
+    const access = await tripAccess(db, tripId, c.get("email"), "follower", "memories:view");
     const [rows, tags, plans] = await Promise.all([
       db
         .select()
@@ -201,7 +201,7 @@ export const memoryRoutes = new Hono<AppEnv>()
   .get("/:tripId/memories/:memoryId/:which{full|thumb}", async (c) => {
     const db = getDb(c.env);
     const { tripId, memoryId, which } = c.req.param();
-    const access = await tripAccess(db, tripId, c.get("email"));
+    const access = await tripAccess(db, tripId, c.get("email"), "follower", "memories:view");
     const { row } = await loadVisible(db, access, tripId, memoryId);
     if (row.kind === "note") throw notFound();
     return serve(c.env, c.req.raw, key(row, which === "thumb" && row.hasThumb ? "thumb" : "full"));

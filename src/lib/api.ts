@@ -53,6 +53,8 @@ export const api = {
     request<TripWithRole>(`/trips/${id}`, { method: "PATCH", body: body(input) }),
   archiveTrip: (id: string, archived: boolean) =>
     request(`/trips/${id}/archive`, { method: "POST", body: body({ archived }) }),
+  setSharing: (id: string, sharing: { followersSeeMemories: boolean }) =>
+    request(`/trips/${id}/sharing`, { method: "PUT", body: body(sharing) }),
   deleteTrip: (id: string) => request(`/trips/${id}`, { method: "DELETE" }),
 
   addPart: (tripId: string, input: PartInput) => request<TripPart>(`/trips/${tripId}/parts`, { method: "POST", body: body(input) }),

@@ -48,7 +48,7 @@ export const memberRoutes = new Hono<AppEnv>()
   .get("/:tripId/members", async (c) => {
     const db = getDb(c.env);
     const tripId = c.req.param("tripId");
-    const access = await tripAccess(db, tripId, c.get("email"));
+    const access = await tripAccess(db, tripId, c.get("email"), "follower", "people:view");
     return c.json(await listMembers(db, tripId, access.scope));
   })
 

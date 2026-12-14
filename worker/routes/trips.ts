@@ -10,6 +10,7 @@ import { requireWholeTrip, tripAccess } from "../parts";
 import { partsSpan } from "../../shared/parts";
 import { deleteTripMedia } from "./memories";
 import type { AppEnv } from "../env";
+import { permissionsFor } from "../../shared/permissions";
 
 export const tripRoutes = new Hono<AppEnv>()
   /** All trips the caller is on, soonest first, with their role. */
@@ -32,7 +33,8 @@ export const tripRoutes = new Hono<AppEnv>()
     return c.json(
       rows.map((r) => {
         const mine = r.role === "owner" ? [] : scoped.filter((p) => p.tripId === r.trip.id);
-        return { ...r.trip, ...(mine.length ? partsSpan(mine) : {}), role: r.role };
+        const canSeeNotes = permissionsFor(r.role, r.trip).includes("itinerary:details");
+        return { ...r.trip, ...(canSeeNotes ? {} : { notes: null }), ...(mine.length ? partsSpan(mine) : {}), role: r.role };
       }),
     );
   })
@@ -73,10 +75,12 @@ export const tripRoutes = new Hono<AppEnv>()
       .where(and(eq(tripMembers.tripId, id), eq(tripMembers.email, email), sql`${tripMembers.joinedAt} is null`));
     return c.json({
       ...trip,
+      ...(access.permissions.includes("itinerary:details") ? {} : { notes: null }),
       ...(access.scope ? partsSpan(access.parts) : {}),
       role: access.role,
       parts: access.parts,
       partScope: access.scope,
+      permissions: access.permissions,
     });
   })
 
@@ -97,6 +101,20 @@ export const tripRoutes = new Hono<AppEnv>()
       .returning()
       .get();
     return c.json({ ...updated, role });
+  })
+
+  /** What followers can see beyond the itinerary overview. Owners only. */
+  .put("/:id/sharing", async (c) => {
+    const db = getDb(c.env);
+    const id = c.req.param("id");
+    await requireRole(db, id, c.get("email"), "owner");
+    const body = await c.req.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>);
+    if (typeof body.followersSeeMemories !== "boolean") throw new HTTPException(400, { message: "followersSeeMemories must be true or false" });
+    await db
+      .update(trips)
+      .set({ followersSeeMemories: body.followersSeeMemories, updatedAt: new Date().toISOString() })
+      .where(eq(trips.id, id));
+    return c.json({ ok: true });
   })
 
   .post("/:id/archive", async (c) => {

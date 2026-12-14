@@ -51,7 +51,7 @@ export const jobRoutes = new Hono<AppEnv>()
   .get("/:tripId/jobs", async (c) => {
     const db = getDb(c.env);
     const tripId = c.req.param("tripId");
-    const access = await tripAccess(db, tripId, c.get("email"));
+    const access = await tripAccess(db, tripId, c.get("email"), "follower", "jobs:view");
     const [rows, tags] = await Promise.all([db.select().from(jobs).where(eq(jobs.tripId, tripId)).all(), tagsFor(db, tripId, "job")]);
     return c.json(
       rows

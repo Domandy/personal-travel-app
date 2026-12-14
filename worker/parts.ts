@@ -1,9 +1,10 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { partTags, tripMembers, tripParts } from "../db/schema";
+import { partTags, tripMembers, tripParts, trips } from "../db/schema";
 import type { DB } from "./db";
 import { sortParts, type PartScope, type PartSubject, type TripPart } from "../shared/parts";
 import type { Role } from "../shared/types";
+import { permissionsFor, type Permission } from "../shared/permissions";
 
 const RANK: Record<Role, number> = { follower: 1, participant: 2, owner: 3 };
 
@@ -15,6 +16,8 @@ export interface TripAccess {
   allParts: TripPart[];
   /** The parts this person can see. */
   parts: TripPart[];
+  /** What this person may see and do (shared/permissions.ts). */
+  permissions: Permission[];
 }
 
 export async function loadParts(db: DB, tripId: string): Promise<TripPart[]> {
@@ -28,11 +31,12 @@ export async function loadParts(db: DB, tripId: string): Promise<TripPart[]> {
 
 /**
  * The caller's role and which parts they can see. Throws 404 when the trip
- * doesn't exist or they're not on it, and 403 when their role is too low.
+ * doesn't exist or they're not on it, and 403 when their role is too low or
+ * they lack the `need` permission.
  * Owners always see the whole trip.
  */
-export async function tripAccess(db: DB, tripId: string, email: string, atLeast: Role = "follower"): Promise<TripAccess> {
-  const [member, tags, allParts] = await Promise.all([
+export async function tripAccess(db: DB, tripId: string, email: string, atLeast: Role = "follower", need?: Permission): Promise<TripAccess> {
+  const [member, tags, allParts, sharing] = await Promise.all([
     db
       .select({ role: tripMembers.role })
       .from(tripMembers)
@@ -44,13 +48,18 @@ export async function tripAccess(db: DB, tripId: string, email: string, atLeast:
       .where(and(eq(partTags.tripId, tripId), eq(partTags.subjectType, "member"), eq(partTags.subjectId, email)))
       .all(),
     loadParts(db, tripId),
+    db.select({ followersSeeMemories: trips.followersSeeMemories }).from(trips).where(eq(trips.id, tripId)).get(),
   ]);
-  if (!member) throw new HTTPException(404, { message: "Trip not found" });
+  if (!member || !sharing) throw new HTTPException(404, { message: "Trip not found" });
   if (RANK[member.role] < RANK[atLeast]) {
     throw new HTTPException(403, { message: "You don't have permission to do that on this trip" });
   }
+  const permissions = permissionsFor(member.role, sharing);
+  if (need && !permissions.includes(need)) {
+    throw new HTTPException(403, { message: "You don't have permission to see that on this trip" });
+  }
   const scope = member.role === "owner" || tags.length === 0 ? null : tags.map((t) => t.partId);
-  return { role: member.role, scope, allParts, parts: scope ? allParts.filter((p) => scope.includes(p.id)) : allParts };
+  return { role: member.role, scope, allParts, parts: scope ? allParts.filter((p) => scope.includes(p.id)) : allParts, permissions };
 }
 
 /** For changes only people on the whole trip may make (trip details, parts). */

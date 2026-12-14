@@ -1,5 +1,6 @@
 import type { TravelDetails, TravelMode } from "./travel";
 import type { PartScope, TripPart } from "./parts";
+import type { Permission } from "./permissions";
 
 export type Role = "owner" | "participant" | "follower";
 
@@ -12,7 +13,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 export const ROLE_HINTS: Record<Role, string> = {
   owner: "Full control, including inviting people",
   participant: "Can edit the trip and gets a personal packing list",
-  follower: "Can view the trip, but not change it",
+  follower: "Can see the itinerary overview only",
 };
 
 export interface Me {
@@ -33,6 +34,8 @@ export interface Trip {
   scene: string | null;
   notes: string | null;
   archived: boolean;
+  /** Owners can let followers see memories as well as the itinerary. */
+  followersSeeMemories: boolean;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -48,6 +51,8 @@ export interface TripDetail extends TripWithRole {
   parts: TripPart[];
   /** null = on the whole trip; otherwise the parts they were invited to. */
   partScope: PartScope;
+  /** What this person may see and do (shared/permissions.ts). */
+  permissions: Permission[];
 }
 
 export interface Member {

@@ -27,6 +27,8 @@ export const trips = sqliteTable("trips", {
   scene: text("scene"),
   notes: text("notes"),
   archived: integer("archived", { mode: "boolean" }).notNull().default(false),
+  /** Followers only see the itinerary overview; owners can also let them see memories. */
+  followersSeeMemories: integer("followers_see_memories", { mode: "boolean" }).notNull().default(false),
   createdBy: text("created_by").notNull(),
   ...timestamps,
 });

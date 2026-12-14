@@ -7,6 +7,7 @@ import { checkItemOrder, parseExpenses, parseItineraryItem, parsePartIds, resolv
 import { checkTagsInScope, setTags, tagsFor, tripAccess, type TripAccess } from "../parts";
 import { mergeTags, planInParts } from "../../shared/parts";
 import type { AppEnv } from "../env";
+import { redactPlan } from "../../shared/permissions";
 
 type Item = typeof itineraryItems.$inferSelect;
 
@@ -68,7 +69,7 @@ export const itineraryRoutes = new Hono<AppEnv>()
   .get("/:tripId/itinerary", async (c) => {
     const db = getDb(c.env);
     const tripId = c.req.param("tripId");
-    const access = await tripAccess(db, tripId, c.get("email"));
+    const access = await tripAccess(db, tripId, c.get("email"), "follower", "itinerary:view");
     const all = await db
       .select()
       .from(itineraryItems)
@@ -77,7 +78,7 @@ export const itineraryRoutes = new Hono<AppEnv>()
       .all();
     const tags = await tagsFor(db, tripId, "itinerary");
     const items = all.filter((i) => canSeePlan(access, { ...i, partIds: tags.get(i.id) ?? [] }));
-    return c.json(await withVehicles(db, items, tags));
+    return c.json((await withVehicles(db, items, tags)).map((i) => redactPlan(i, access.permissions)));
   })
 
   .post("/:tripId/itinerary", async (c) => {

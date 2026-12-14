@@ -10,6 +10,7 @@ import { NewTrip } from "./pages/NewTrip";
 import { Profile } from "./pages/Profile";
 import { Vehicles, VehicleDetail } from "./pages/Vehicles";
 import { TripLayout } from "./pages/trip/TripLayout";
+import { RequirePermission } from "./pages/trip/RequirePermission";
 import { Packing } from "./pages/trip/Packing";
 import { Jobs } from "./pages/trip/Jobs";
 import { Itinerary } from "./pages/trip/Itinerary";
@@ -43,13 +44,13 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: <Itinerary /> },
           { path: "day/:date", element: <Day /> },
-          { path: "itinerary/new", element: <ItemEditor /> },
-          { path: "itinerary/:itemId", element: <ItemEditor /> },
-          { path: "jobs", element: <Jobs /> },
-          { path: "packing", element: <Packing /> },
-          { path: "memories", element: <Memories /> },
-          { path: "people", element: <People /> },
-          { path: "settings", element: <Settings /> },
+          { path: "itinerary/new", element: <RequirePermission need="itinerary:edit"><ItemEditor /></RequirePermission> },
+          { path: "itinerary/:itemId", element: <RequirePermission need="itinerary:edit"><ItemEditor /></RequirePermission> },
+          { path: "jobs", element: <RequirePermission need="jobs:view"><Jobs /></RequirePermission> },
+          { path: "packing", element: <RequirePermission need="packing:view"><Packing /></RequirePermission> },
+          { path: "memories", element: <RequirePermission need="memories:view"><Memories /></RequirePermission> },
+          { path: "people", element: <RequirePermission need="people:view"><People /></RequirePermission> },
+          { path: "settings", element: <RequirePermission need="trip:manage"><Settings /></RequirePermission> },
         ],
       },
     ],
