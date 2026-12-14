@@ -4,7 +4,8 @@ import { canEdit } from "../../../shared/types";
 import { dayNumber, formatDayMonth, formatWeekday, todayIso, tripDays } from "../../lib/dates";
 import { EmptyState, ErrorState, Loading } from "../../components/ui";
 import { ItemCard } from "../../components/ItineraryItemView";
-import { useItinerary } from "./itineraryQueries";
+import { useItinerary, useWeather } from "./itineraryQueries";
+import { DayWeatherBadge, WeatherCredit } from "../../components/Weather";
 import { DayCalendar } from "./DayCalendar";
 import { PartStamps, usePartView } from "./parts";
 import { useMemoriesInView } from "./memoriesQueries";
@@ -19,6 +20,7 @@ export function Day() {
   const day = date!;
   const { hash } = useLocation();
   const items = useItinerary(trip.id);
+  const weather = useWeather(trip.id);
   const mem = useMemoriesInView();
   const [adding, setAdding] = useState<{ itemId: string | null } | null>(null);
   const [viewing, setViewing] = useState<Memory | null>(null);
@@ -37,6 +39,7 @@ export function Day() {
   const next = idx >= 0 && idx < days.length - 1 ? days[idx + 1] : null;
   const list = plans.filter((i) => i.day === day || (i.endDay && i.day < day && i.endDay >= day));
   const n = dayNumber(day, trip.startDate, trip.endDate);
+  const dayWeather = weather.data?.days[day];
   const base = `/trips/${trip.id}`;
   const editable = canEdit(trip.role);
   // Memories are for days that have happened.
@@ -67,6 +70,9 @@ export function Day() {
 
       <div className="flex items-center justify-between gap-3">
         <DayCalendar day={day} days={days} base={base} />
+        <div className="ml-auto shrink-0">
+          <DayWeatherBadge weather={dayWeather} />
+        </div>
         {editable && (
           <Link
             to={`${base}/itinerary/new?day=${day}`}
@@ -150,6 +156,8 @@ export function Day() {
           <MemoryStrip label="More from this day" memories={loose} onOpen={setViewing} onAdd={canAddMemories ? () => setAdding({ itemId: null }) : undefined} />
         </section>
       )}
+
+      {dayWeather?.status === "ok" && <WeatherCredit />}
 
       {adding && <AddMemories trip={trip} plans={plans} day={day} itemId={adding.itemId} onClose={() => setAdding(null)} />}
       {viewing && (
