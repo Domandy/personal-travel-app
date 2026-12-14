@@ -156,6 +156,21 @@ export const packingLists = sqliteTable(
   (t) => [index("packing_lists_trip_idx").on(t.tripId)],
 );
 
+/** Categories people make up as they add things, e.g. "Beach" or "Car". One set per list. */
+export const packingCategories = sqliteTable(
+  "packing_categories",
+  {
+    id: text("id").primaryKey(),
+    listId: text("list_id")
+      .notNull()
+      .references(() => packingLists.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    position: integer("position").notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [index("packing_categories_list_idx").on(t.listId)],
+);
+
 export const packingItems = sqliteTable(
   "packing_items",
   {
@@ -164,7 +179,10 @@ export const packingItems = sqliteTable(
       .notNull()
       .references(() => packingLists.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
-    category: text("category").notNull().default("other"),
+    /** null = no category. */
+    categoryId: text("category_id").references(() => packingCategories.id, { onDelete: "set null" }),
+    /** Order within its category; ties fall back to when it was added. */
+    position: integer("position").notNull().default(0),
     quantity: integer("quantity").notNull().default(1),
     packed: integer("packed", { mode: "boolean" }).notNull().default(false),
     /** Still needs buying before the trip. */

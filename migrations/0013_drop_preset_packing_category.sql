@@ -1,0 +1,1 @@
+ALTER TABLE `packing_items` DROP COLUMN `category`;

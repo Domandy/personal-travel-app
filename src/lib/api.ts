@@ -1,4 +1,4 @@
-import type { ChargerResult, PlaceResult, PlaceSuggestion, RouteResult, ExpenseInput, Vehicle, VehicleSummary, VehicleUse, PackingItem, PackingList, Job, JobInput, ItineraryInput, ItineraryItem, InviteEmailStatus, Me, Member, Role, TripDetail, TripInput, TripWithRole } from "../../shared/types";
+import type { ChargerResult, PlaceResult, PlaceSuggestion, RouteResult, ExpenseInput, Vehicle, VehicleSummary, VehicleUse, PackingCategory, PackingItem, PackingList, Job, JobInput, ItineraryInput, ItineraryItem, InviteEmailStatus, Me, Member, Role, TripDetail, TripInput, TripWithRole } from "../../shared/types";
 import type { TripPart } from "../../shared/parts";
 import type { Memory, MemoryKind } from "../../shared/memories";
 
@@ -42,6 +42,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 const body = (v: unknown) => JSON.stringify(v);
 
+/** An existing category (null for none) or a new one by name. */
+export type PackingCategoryChoice = { categoryId?: string | null; newCategory?: string };
+
 export const api = {
   me: () => request<Me>("/me"),
   updateMe: (name: string) => request<Me>("/me", { method: "PATCH", body: body({ name }) }),
@@ -84,11 +87,20 @@ export const api = {
   updateJob: (tripId: string, jobId: string, input: Partial<JobInput>) => request<Job>(`/trips/${tripId}/jobs/${jobId}`, { method: "PATCH", body: body(input) }),
   deleteJob: (tripId: string, jobId: string) => request(`/trips/${tripId}/jobs/${jobId}`, { method: "DELETE" }),
   packing: (tripId: string) => request<PackingList[]>(`/trips/${tripId}/packing`),
-  addPackingItem: (tripId: string, listId: string, input: { name: string; category: string; quantity?: number; toBuy?: boolean; partIds?: string[] }) =>
+  addPackingItem: (tripId: string, listId: string, input: { name: string; quantity?: number; toBuy?: boolean; partIds?: string[] } & PackingCategoryChoice) =>
     request<PackingItem>(`/trips/${tripId}/packing/lists/${encodeURIComponent(listId)}/items`, { method: "POST", body: body(input) }),
-  updatePackingItem: (tripId: string, itemId: string, input: Partial<Pick<PackingItem, "name" | "category" | "quantity" | "packed" | "toBuy" | "partIds">>) =>
+  updatePackingItem: (tripId: string, itemId: string, input: Partial<Pick<PackingItem, "name" | "quantity" | "packed" | "toBuy" | "partIds">> & PackingCategoryChoice) =>
     request<PackingItem>(`/trips/${tripId}/packing/items/${itemId}`, { method: "PATCH", body: body(input) }),
   deletePackingItem: (tripId: string, itemId: string) => request(`/trips/${tripId}/packing/items/${itemId}`, { method: "DELETE" }),
+  orderPackingItems: (tripId: string, listId: string, categoryId: string | null, ids: string[]) =>
+    request(`/trips/${tripId}/packing/lists/${encodeURIComponent(listId)}/items/order`, { method: "PUT", body: body({ categoryId, ids }) }),
+  addPackingCategory: (tripId: string, listId: string, name: string) =>
+    request<PackingCategory>(`/trips/${tripId}/packing/lists/${encodeURIComponent(listId)}/categories`, { method: "POST", body: body({ name }) }),
+  orderPackingCategories: (tripId: string, listId: string, ids: string[]) =>
+    request(`/trips/${tripId}/packing/lists/${encodeURIComponent(listId)}/categories/order`, { method: "PUT", body: body({ ids }) }),
+  renamePackingCategory: (tripId: string, categoryId: string, name: string) =>
+    request<PackingCategory & { mergedFrom?: string }>(`/trips/${tripId}/packing/categories/${categoryId}`, { method: "PATCH", body: body({ name }) }),
+  deletePackingCategory: (tripId: string, categoryId: string) => request(`/trips/${tripId}/packing/categories/${categoryId}`, { method: "DELETE" }),
   unpackAll: (tripId: string, listId: string) =>
     request(`/trips/${tripId}/packing/lists/${encodeURIComponent(listId)}/unpack`, { method: "POST" }),
 
