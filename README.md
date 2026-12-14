@@ -1,4 +1,4 @@
-# Trip Log
+# Holiyays
 
 A personal travel planner: trips, itineraries, packing lists, and the people coming along.
 

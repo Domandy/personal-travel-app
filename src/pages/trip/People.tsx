@@ -32,7 +32,7 @@ function InviteForm({ trip }: { trip: TripDetail }) {
   };
   const mailto = invited
     ? `mailto:${invited}?subject=${encodeURIComponent(`You're invited: ${trip.name}`)}&body=${encodeURIComponent(
-        `I've added you to "${trip.name}" on Trip Log.\n\nOpen it here and sign in with this email address:\n${link}`,
+        `I've added you to "${trip.name}" on Holiyays.\n\nOpen it here and sign in with this email address:\n${link}`,
       )}`
     : null;
 
