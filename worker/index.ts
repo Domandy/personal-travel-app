@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { users } from "../db/schema";
 import { getDb } from "./db";
 import { ownerEmails, requireUser } from "./auth";
+import { emailEnabled } from "./email";
 import { tripRoutes } from "./routes/trips";
 import { memberRoutes } from "./routes/members";
 import { itineraryRoutes } from "./routes/itinerary";
@@ -21,7 +22,7 @@ const api = new Hono<AppEnv>()
     const db = getDb(c.env);
     await db.insert(users).values({ email }).onConflictDoNothing();
     const user = await db.select().from(users).where(eq(users.email, email)).get();
-    return c.json({ email, name: user?.name ?? null, canCreateTrips: ownerEmails(c.env).has(email) });
+    return c.json({ email, name: user?.name ?? null, canCreateTrips: ownerEmails(c.env).has(email), emailInvites: emailEnabled(c.env) });
   })
   .patch("/me", async (c) => {
     const email = c.get("email");
@@ -32,7 +33,7 @@ const api = new Hono<AppEnv>()
       .insert(users)
       .values({ email, name: name.trim() || null })
       .onConflictDoUpdate({ target: users.email, set: { name: name.trim() || null, updatedAt: new Date().toISOString() } });
-    return c.json({ email, name: name.trim() || null, canCreateTrips: ownerEmails(c.env).has(email) });
+    return c.json({ email, name: name.trim() || null, canCreateTrips: ownerEmails(c.env).has(email), emailInvites: emailEnabled(c.env) });
   })
   .route("/trips", tripRoutes)
   .route("/trips", memberRoutes)
