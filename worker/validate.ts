@@ -156,7 +156,7 @@ const PACKING_CATEGORY_KEYS = ["clothes", "toiletries", "tech", "documents", "he
 export function parsePackingItem(body: unknown, partial: boolean) {
   if (!body || typeof body !== "object") throw bad("Expected a JSON object");
   const b = body as Record<string, unknown>;
-  const out: { name?: string; category?: string; quantity?: number; packed?: boolean } = {};
+  const out: { name?: string; category?: string; quantity?: number; packed?: boolean; toBuy?: boolean } = {};
   if (!partial || "name" in b) {
     const name = optionalString(b.name, "Item", 120);
     if (!name) throw bad("Name the item");
@@ -172,6 +172,7 @@ export function parsePackingItem(body: unknown, partial: boolean) {
     out.quantity = q;
   }
   if ("packed" in b) out.packed = !!b.packed;
+  if ("toBuy" in b) out.toBuy = !!b.toBuy;
   return out;
 }
 

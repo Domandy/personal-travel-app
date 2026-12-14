@@ -224,6 +224,8 @@ export interface PackingItem {
   category: PackingCategory;
   quantity: number;
   packed: boolean;
+  /** Flagged as still needing to be bought. */
+  toBuy: boolean;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
