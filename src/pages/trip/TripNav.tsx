@@ -3,6 +3,8 @@ import { canManage, type TripWithRole } from "../../../shared/types";
 
 const ICONS = {
   itinerary: "M3 6h4M3 12h4M3 18h4M10 6h11M10 12h11M10 18h7",
+  // Clipboard with a tick.
+  jobs: "M9 4h6v3H9zM9 5.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7.5a2 2 0 0 0-2-2h-2M9 14l2 2 4-4.5",
   // Rolling suitcase: pull handle, body with a strap, two wheels.
   packing: "M10 7.5V3h4v4.5M8 7.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9.5a2 2 0 0 1 2-2zM6 12.5h12M9 21.5h.01M15 21.5h.01",
   // Photo with a sun and hills.
@@ -15,6 +17,7 @@ const ICONS = {
 /** Each section keeps its own palette colour, like the day tabs. Text colours keep ≥ 4.5:1 contrast. */
 const TINTS = {
   itinerary: { bg: "#DDEFD9", on: "#7FB77E", ink: "#173D2A" },
+  jobs: { bg: "#D6EFE6", on: "#8ED1B6", ink: "#0F3B2C" },
   packing: { bg: "#FFF0B3", on: "#F5C45E", ink: "#4A3600" },
   memories: { bg: "#FFE3CF", on: "#FFB27A", ink: "#5A2E10" },
   people: { bg: "#E4DEFF", on: "#B4A9F0", ink: "#2E2560" },
@@ -36,6 +39,7 @@ function useSections(trip: TripWithRole) {
   const base = `/trips/${trip.id}`;
   const list: { key: Key; to: string; label: string; end?: boolean }[] = [
     { key: "itinerary", to: base, label: "Itinerary", end: true },
+    { key: "jobs", to: `${base}/jobs`, label: "Jobs" },
     { key: "packing", to: `${base}/packing`, label: "Packing" },
     { key: "memories", to: `${base}/memories`, label: "Memories" },
     { key: "people", to: `${base}/people`, label: "People" },

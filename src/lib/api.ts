@@ -1,4 +1,4 @@
-import type { ChargerResult, PlaceResult, PlaceSuggestion, RouteResult, ExpenseInput, Vehicle, VehicleSummary, VehicleUse, PackingItem, PackingList, ItineraryInput, ItineraryItem, Me, Member, Role, TripDetail, TripInput, TripWithRole } from "../../shared/types";
+import type { ChargerResult, PlaceResult, PlaceSuggestion, RouteResult, ExpenseInput, Vehicle, VehicleSummary, VehicleUse, PackingItem, PackingList, Job, JobInput, ItineraryInput, ItineraryItem, Me, Member, Role, TripDetail, TripInput, TripWithRole } from "../../shared/types";
 import type { TripPart } from "../../shared/parts";
 import type { Memory, MemoryKind } from "../../shared/memories";
 
@@ -75,6 +75,10 @@ export const api = {
     request<ItineraryItem>(`/trips/${tripId}/itinerary/${itemId}`, { method: "PATCH", body: body(input) }),
   deleteItem: (tripId: string, itemId: string) => request(`/trips/${tripId}/itinerary/${itemId}`, { method: "DELETE" }),
 
+  jobs: (tripId: string) => request<Job[]>(`/trips/${tripId}/jobs`),
+  addJob: (tripId: string, input: Partial<JobInput> & { title: string }) => request<Job>(`/trips/${tripId}/jobs`, { method: "POST", body: body(input) }),
+  updateJob: (tripId: string, jobId: string, input: Partial<JobInput>) => request<Job>(`/trips/${tripId}/jobs/${jobId}`, { method: "PATCH", body: body(input) }),
+  deleteJob: (tripId: string, jobId: string) => request(`/trips/${tripId}/jobs/${jobId}`, { method: "DELETE" }),
   packing: (tripId: string) => request<PackingList[]>(`/trips/${tripId}/packing`),
   addPackingItem: (tripId: string, listId: string, input: { name: string; category: string; quantity?: number; toBuy?: boolean; partIds?: string[] }) =>
     request<PackingItem>(`/trips/${tripId}/packing/lists/${encodeURIComponent(listId)}/items`, { method: "POST", body: body(input) }),
