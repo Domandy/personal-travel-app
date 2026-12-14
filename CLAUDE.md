@@ -1,4 +1,4 @@
-# Trip Log: notes for Claude
+# Holiyays: notes for Claude
 
 - Backlog is GitHub issues with `area: *` labels and milestones. Reference the issue in PRs; add new feature ideas as issues.
 - Stack and commands are in README.md. Before pushing: `npm run typecheck && npm test && npm run build`.

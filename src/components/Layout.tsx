@@ -14,9 +14,9 @@ export function Layout() {
       }`}
     >
       <header className="flex items-center justify-between py-3">
-        <Link to="/" aria-label="Trip Log home" className="flex min-h-11 items-center gap-2.5">
+        <Link to="/" aria-label="Holiyays home" className="flex min-h-11 items-center gap-2.5">
           <span className="inline-block h-6 w-6 rounded-[50%_50%_50%_8px] bg-leaf" aria-hidden />
-          <span className="text-[0.95rem] font-extrabold tracking-[0.18em]">TRIP LOG</span>
+          <span className="text-[1.15rem] font-extrabold tracking-[0.01em]">Holiyays</span>
         </Link>
         <Link
           to="/profile"
