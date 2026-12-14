@@ -4,6 +4,8 @@ export interface Env {
   /** Photos and videos (R2). Optional so the app still runs before a bucket exists. */
   MEDIA?: R2Bucket;
   APP_ENV: "development" | "uat" | "production";
+  /** Canonical hostname, e.g. holiyays.app. Requests on any other host redirect here. Empty locally. */
+  APP_HOST?: string;
   /** e.g. myteam.cloudflareaccess.com */
   ACCESS_TEAM_DOMAIN: string;
   /** Audience tag of the Cloudflare Access application. */

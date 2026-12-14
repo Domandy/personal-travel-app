@@ -7,7 +7,8 @@
   "assets": {
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    // The Worker sees every request so it can send old hostnames to the canonical one.
+    "run_worker_first": true
   },
   "observability": { "enabled": true },
   // Every request must pass Cloudflare Access, so no unprotected preview URLs.
@@ -16,6 +17,7 @@
   // Local development. Sign-in is faked with DEV_USER_EMAIL (see .dev.vars.example).
   "vars": {
     "APP_ENV": "development",
+    "APP_HOST": "",
     "ACCESS_TEAM_DOMAIN": "",
     "ACCESS_AUD": ""
   },
@@ -34,6 +36,8 @@
       "name": "personal-travel-app-uat",
       "vars": {
         "APP_ENV": "uat",
+        // Custom domain (Workers > Domains). workers.dev still works but redirects here.
+        "APP_HOST": "uat.holiyays.app",
         "ACCESS_TEAM_DOMAIN": "twilight-limit-bfbd.cloudflareaccess.com",
         "ACCESS_AUD": "1652ae37c44cf8a28105f0f02336adbcf43d638645f8acfeaed3a00e7beb2fc6"
       },
@@ -51,6 +55,8 @@
       "name": "personal-travel-app",
       "vars": {
         "APP_ENV": "production",
+        // Custom domain (Workers > Domains). www and workers.dev redirect here.
+        "APP_HOST": "holiyays.app",
         "ACCESS_TEAM_DOMAIN": "twilight-limit-bfbd.cloudflareaccess.com",
         "ACCESS_AUD": "4b226cdcbcc53a92e2a397f6f785d5719724905fe2ad1c243f6822f847ae7410"
       },
