@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import type { Memory } from "../../shared/memories";
 import { MemoryThumb } from "./MemoryThumb";
 
@@ -15,11 +16,22 @@ export function MemoryStrip({
   onAdd?: () => void;
   label: string;
 }) {
+  const ref = useRef<HTMLUListElement>(null);
+  const [overflow, setOverflow] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => setOverflow(el.scrollWidth > el.clientWidth + 1);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
   if (!memories.length && !onAdd) return null;
   const shown = memories.slice(0, memories.length > MAX ? MAX - 1 : MAX);
   const extra = memories.length - shown.length;
   return (
-    <ul className="mt-2 flex gap-1.5 overflow-x-auto" aria-label={label}>
+    <ul ref={ref} data-overflow={overflow} className="fade-x mt-2 flex gap-1.5 overflow-x-auto" aria-label={label}>
       {shown.map((m) => (
         <li key={m.id} className="w-16 shrink-0">
           <button type="button" onClick={() => onOpen(m)} className="block w-full" aria-label={m.kind === "note" ? "Open note" : `Open ${m.kind}`}>
@@ -48,7 +60,7 @@ export function MemoryStrip({
             title="Add memories"
             className="grid aspect-square w-full place-items-center rounded-[10px] border-2 border-dashed border-line-strong text-muted transition hover:border-ink hover:text-ink"
           >
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+            <svg viewBox="0 0 24 24" className="icon h-5 w-5" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden>
               <path d="M12 5v14M5 12h14" />
             </svg>
           </button>
