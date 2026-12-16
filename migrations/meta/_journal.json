@@ -85,6 +85,20 @@
       "when": 1797226427746,
       "tag": "0011_follower_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797230841830,
+      "tag": "0012_packing_categories",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1797230853694,
+      "tag": "0013_drop_preset_packing_category",
+      "breakpoints": true
     }
   ]
 }

@@ -215,23 +215,24 @@ export function compareItems(a: ItineraryItem, b: ItineraryItem): number {
   return a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0;
 }
 
-export const PACKING_CATEGORIES = {
-  clothes: "Clothes",
-  toiletries: "Toiletries",
-  tech: "Tech",
-  documents: "Documents & money",
-  health: "Health",
-  gear: "Gear",
-  other: "Other",
-} as const;
+/** A packing category someone made up, e.g. "Beach" or "Car". Each list has its own. */
+export interface PackingCategory {
+  id: string;
+  name: string;
+  position: number;
+}
 
-export type PackingCategory = keyof typeof PACKING_CATEGORIES;
+/** Category names match ignoring case and extra spaces, so "beach " and "Beach" are one category. */
+export const categoryKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
 
 export interface PackingItem {
   id: string;
   listId: string;
   name: string;
-  category: PackingCategory;
+  /** null = no category. */
+  categoryId: string | null;
+  /** Order within its category. */
+  position: number;
   quantity: number;
   packed: boolean;
   /** Flagged as still needing to be bought. */
@@ -249,7 +250,14 @@ export interface PackingList {
   ownerEmail: string | null;
   ownerName: string | null;
   canEdit: boolean;
+  /** In the order people arranged them. */
+  categories: PackingCategory[];
   items: PackingItem[];
+}
+
+/** Items in the order people arranged them: by position, then when they were added. */
+export function comparePackingItems(a: Pick<PackingItem, "position" | "createdAt">, b: Pick<PackingItem, "position" | "createdAt">) {
+  return a.position - b.position || (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0);
 }
 
 /** Something to do for a trip, like booking accommodation or organising visas. */

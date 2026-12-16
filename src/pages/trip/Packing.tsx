@@ -1,29 +1,26 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
-import { PACKING_CATEGORIES, type PackingCategory, type PackingItem, type PackingList, type TripDetail } from "../../../shared/types";
+import { categoryKey, type PackingCategory, type PackingItem, type PackingList, type TripDetail } from "../../../shared/types";
 import type { TripPart } from "../../../shared/parts";
-import { api } from "../../lib/api";
+import { api, type PackingCategoryChoice } from "../../lib/api";
 import { useMe } from "../../lib/useMe";
 import { EmptyState, ErrorState, FormError, Loading } from "../../components/ui";
 import { FilterChip, FilterGroup, FilterMenu } from "../../components/FilterMenu";
+import { CloseButton, Sheet } from "../../components/Sheet";
 import { PartPicker, PartStamps, usePartView } from "./parts";
+import { ArrangeList } from "./PackingArrange";
+import { groupItems } from "./packingGroups";
 
-const CATEGORY_KEYS = Object.keys(PACKING_CATEGORIES) as PackingCategory[];
+/** Filter key for items with no category. Real categories use categoryKey(name), so filters carry across lists. */
+const NO_CATEGORY = "";
 
 interface Filters {
   toBuy: boolean;
   hidePacked: boolean;
-  categories: PackingCategory[];
+  categories: string[];
 }
 const NO_FILTERS: Filters = { toBuy: false, hidePacked: false, categories: [] };
-
-function applyFilters(items: PackingItem[], f: Filters) {
-  return items.filter(
-    (i) => (!f.toBuy || i.toBuy) && (!f.hidePacked || !i.packed) && (!f.categories.length || f.categories.includes(i.category)),
-  );
-}
-const filterCount = (f: Filters) => Number(f.toBuy) + Number(f.hidePacked) + (f.categories.length ? 1 : 0);
 
 function listLabel(list: PackingList, me: string) {
   if (list.ownerEmail === null) return "Shared";
@@ -46,6 +43,8 @@ export function Packing() {
   const wanted = params.get("list");
   const current =
     lists.data.find((l) => l.id === wanted) ?? lists.data.find((l) => l.ownerEmail === email) ?? lists.data[0];
+  // Category names from every list, offered when making a new one.
+  const suggestions = [...new Map(lists.data.flatMap((l) => l.categories).map((c) => [categoryKey(c.name), c.name])).values()];
 
   return (
     <div className="space-y-5">
@@ -81,6 +80,7 @@ export function Packing() {
         items={taggedInView(current.items)}
         filters={filters}
         setFilters={setFilters}
+        suggestions={suggestions}
       />
     </div>
   );
@@ -94,6 +94,7 @@ function ListView({
   items: inView,
   filters,
   setFilters,
+  suggestions,
 }: {
   trip: TripDetail;
   list: PackingList;
@@ -102,9 +103,12 @@ function ListView({
   items: PackingItem[];
   filters: Filters;
   setFilters: (f: Filters) => void;
+  suggestions: string[];
 }) {
   const qc = useQueryClient();
   const key = ["packing", trip.id];
+  const [editing, setEditing] = useState<PackingItem | null>(null);
+  const [arranging, setArranging] = useState(false);
 
   // Optimistic updates so ticking things off feels instant.
   const patchLocal = (fn: (items: PackingItem[]) => PackingItem[]) =>
@@ -125,17 +129,6 @@ function ListView({
     onMutate: (item) => patchLocal((items) => items.map((i) => (i.id === item.id ? { ...i, toBuy: !i.toBuy } : i))),
     onError: () => qc.invalidateQueries({ queryKey: key }),
   });
-  const remove = useMutation({
-    mutationFn: (item: PackingItem) => api.deletePackingItem(trip.id, item.id),
-    onMutate: (item) => patchLocal((items) => items.filter((i) => i.id !== item.id)),
-    onError: () => qc.invalidateQueries({ queryKey: key }),
-  });
-  const setParts = useMutation({
-    mutationFn: ({ item, partIds }: { item: PackingItem; partIds: string[] }) => api.updatePackingItem(trip.id, item.id, { partIds }),
-    onMutate: ({ item, partIds }) => patchLocal((items) => items.map((i) => (i.id === item.id ? { ...i, partIds } : i))),
-    onError: () => qc.invalidateQueries({ queryKey: key }),
-  });
-  const [tagging, setTagging] = useState<string | null>(null);
   const unpack = useMutation({
     mutationFn: () => api.unpackAll(trip.id, list.id),
     onMutate: () => patchLocal((items) => items.map((i) => ({ ...i, packed: false }))),
@@ -148,11 +141,21 @@ function ListView({
   const isShared = list.ownerEmail === null;
   const isMine = list.ownerEmail === me;
   const toBuy = inView.filter((i) => i.toBuy).length;
-  const shown = applyFilters(inView, filters);
-  const activeFilters = filterCount(filters);
-  const toggleCategory = (c: PackingCategory) =>
-    setFilters({ ...filters, categories: filters.categories.includes(c) ? filters.categories.filter((x) => x !== c) : [...filters.categories, c] });
-  const hasParts = trip.parts.length > 0;
+
+  // Category filters are by name, so only the ones this list has count.
+  const groups = groupItems(list, inView);
+  const keyOf = (g: { id: string | null; name: string }) => (g.id ? categoryKey(g.name) : NO_CATEGORY);
+  const present = groups.map(keyOf);
+  const pickedCats = filters.categories.filter((c) => present.includes(c));
+  const activeFilters = Number(filters.toBuy) + Number(filters.hidePacked) + (pickedCats.length ? 1 : 0);
+  const matches = (i: PackingItem) => (!filters.toBuy || i.toBuy) && (!filters.hidePacked || !i.packed);
+  const shownGroups = groups
+    .filter((g) => !pickedCats.length || pickedCats.includes(keyOf(g)))
+    .map((g) => ({ ...g, items: g.items.filter(matches) }))
+    .filter((g) => g.items.length);
+  const shown = shownGroups.reduce((n, g) => n + g.items.length, 0);
+  const toggleCategory = (c: string) =>
+    setFilters({ ...filters, categories: pickedCats.includes(c) ? pickedCats.filter((x) => x !== c) : [...pickedCats, c] });
 
   return (
     <div className="space-y-5">
@@ -198,141 +201,236 @@ function ListView({
         </svg>
       </section>
 
-      {list.canEdit && <AddItem key={part?.id ?? "all"} trip={trip} list={list} part={part} />}
-
-      {total === 0 ? (
-        <EmptyState title="Nothing on this list yet">{list.canEdit ? "Add the first thing above." : "Nothing has been added yet."}</EmptyState>
+      {arranging ? (
+        <ArrangeList trip={trip} list={list} items={inView} onDone={() => setArranging(false)} />
       ) : (
         <>
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-muted">
-              {activeFilters ? `Showing ${shown.length} of ${total}` : `${total} ${total === 1 ? "item" : "items"}`}
-            </p>
-            <div className="flex items-center gap-1">
-              {list.canEdit && packed > 0 && (
-                <button className="label min-h-11 px-2 hover:text-ink" onClick={() => unpack.mutate()}>
-                  Unpack all
-                </button>
-              )}
-              <FilterMenu label="Filter packing list" active={activeFilters} onClear={() => setFilters(NO_FILTERS)}>
-                <FilterGroup title="Show">
-                  <FilterChip pressed={filters.toBuy} onClick={() => setFilters({ ...filters, toBuy: !filters.toBuy })}>
-                    To buy{toBuy > 0 && <span className="ml-1 font-mono opacity-75">{toBuy}</span>}
-                  </FilterChip>
-                  <FilterChip pressed={filters.hidePacked} onClick={() => setFilters({ ...filters, hidePacked: !filters.hidePacked })}>
-                    Not packed
-                  </FilterChip>
-                </FilterGroup>
-                <FilterGroup title="Category">
-                  {CATEGORY_KEYS.filter((c) => inView.some((i) => i.category === c)).map((c) => (
-                    <FilterChip key={c} pressed={filters.categories.includes(c)} onClick={() => toggleCategory(c)}>
-                      {PACKING_CATEGORIES[c]}
-                    </FilterChip>
-                  ))}
-                </FilterGroup>
-              </FilterMenu>
-            </div>
-          </div>
-          {shown.length === 0 && (
-            <EmptyState title="Nothing matches">
-              <button className="underline underline-offset-4" onClick={() => setFilters(NO_FILTERS)}>
-                Clear filters
-              </button>{" "}
-              to see everything on this list.
-            </EmptyState>
-          )}
-          {CATEGORY_KEYS.map((cat) => {
-            const items = shown.filter((i) => i.category === cat);
-            if (!items.length) return null;
-            return (
-              <section key={cat}>
-                <h3 className="label mb-2">{PACKING_CATEGORIES[cat]}</h3>
-                <ul className="card divide-y divide-rule">
-                  {items.map((item) => (
-                    <li key={item.id} className="px-3">
-                    <div className="flex items-center gap-3">
-                      <label className="flex min-h-12 flex-1 cursor-pointer items-center gap-3 py-2">
-                        <input
-                          type="checkbox"
-                          checked={item.packed}
-                          disabled={!list.canEdit}
-                          onChange={() => toggle.mutate(item)}
-                          className="peer sr-only"
-                        />
-                        <span
-                          aria-hidden
-                          data-on={item.packed} className="tick peer-focus-visible:ring-2 peer-focus-visible:ring-ink peer-focus-visible:ring-offset-2"
-                        >
-                          {item.packed && (
-                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
-                              <path d="m5 12 5 5 9-10" />
-                            </svg>
-                          )}
-                        </span>
-                        <span className="flex flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className={item.packed ? "text-muted line-through" : ""}>{item.name}</span>
-                          {item.toBuy && <span className="stamp text-accent-ink">To buy</span>}
-                          <PartStamps partIds={item.partIds} parts={trip.parts} hide={part?.id} />
-                        </span>
-                        {item.quantity > 1 && <span className="font-mono text-sm text-muted">×{item.quantity}</span>}
-                      </label>
-                      {list.canEdit && (
-                        <button
-                          aria-label={item.toBuy ? `${item.name}: bought, clear to buy` : `Flag ${item.name} to buy`}
-                          aria-pressed={item.toBuy}
-                          title={item.toBuy ? "Bought it" : "Need to buy this"}
-                          onClick={() => flagBuy.mutate(item)}
-                          className={`grid h-11 w-9 place-items-center ${item.toBuy ? "text-accent-ink" : "text-muted hover:text-ink"}`}
-                        >
-                          <CartIcon filled={item.toBuy} />
-                        </button>
-                      )}
-                      {list.canEdit && hasParts && (
-                        <button
-                          aria-label={`Parts for ${item.name}`}
-                          aria-expanded={tagging === item.id}
-                          title="Which parts is this for?"
-                          onClick={() => setTagging(tagging === item.id ? null : item.id)}
-                          className={`grid h-11 w-9 place-items-center ${tagging === item.id ? "text-ink" : "text-muted hover:text-ink"}`}
-                        >
-                          <TagIcon />
-                        </button>
-                      )}
-                      {list.canEdit && (
-                        <button aria-label={`Remove ${item.name}`} onClick={() => remove.mutate(item)} className="grid h-11 w-10 place-items-center text-muted hover:text-danger">
-                          ×
-                        </button>
-                      )}
-                    </div>
-                    {tagging === item.id && (
-                      <div className="pb-3 pl-9">
-                        <PartPicker parts={trip.parts} value={item.partIds} onChange={(partIds) => setParts.mutate({ item, partIds })} label={`Parts for ${item.name}`} />
-                      </div>
+          {list.canEdit && <AddItem key={part?.id ?? "all"} trip={trip} list={list} part={part} suggestions={suggestions} />}
+
+          {total === 0 ? (
+            <EmptyState title="Nothing on this list yet">{list.canEdit ? "Add the first thing above." : "Nothing has been added yet."}</EmptyState>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm text-muted">
+                  {activeFilters ? `Showing ${shown} of ${total}` : `${total} ${total === 1 ? "item" : "items"}`}
+                </p>
+                <div className="flex items-center gap-1">
+                  {list.canEdit && packed > 0 && (
+                    <button className="label min-h-11 px-2 hover:text-ink" onClick={() => unpack.mutate()}>
+                      Unpack all
+                    </button>
+                  )}
+                  {list.canEdit && (
+                    <button
+                      className="label inline-flex min-h-11 items-center gap-1 px-2 hover:text-ink"
+                      onClick={() => setArranging(true)}
+                      title="Reorder items, move them between categories, rename or delete categories"
+                    >
+                      <ArrangeIcon /> Arrange
+                    </button>
+                  )}
+                  <FilterMenu label="Filter packing list" active={activeFilters} onClear={() => setFilters(NO_FILTERS)}>
+                    <FilterGroup title="Show">
+                      <FilterChip pressed={filters.toBuy} onClick={() => setFilters({ ...filters, toBuy: !filters.toBuy })}>
+                        To buy{toBuy > 0 && <span className="ml-1 font-mono opacity-75">{toBuy}</span>}
+                      </FilterChip>
+                      <FilterChip pressed={filters.hidePacked} onClick={() => setFilters({ ...filters, hidePacked: !filters.hidePacked })}>
+                        Not packed
+                      </FilterChip>
+                    </FilterGroup>
+                    {groups.length > 1 && (
+                      <FilterGroup title="Category">
+                        {groups.map((g) => (
+                          <FilterChip key={g.id ?? "none"} pressed={pickedCats.includes(keyOf(g))} onClick={() => toggleCategory(keyOf(g))}>
+                            {g.name}
+                          </FilterChip>
+                        ))}
+                      </FilterGroup>
                     )}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
+                  </FilterMenu>
+                </div>
+              </div>
+              {shown === 0 && (
+                <EmptyState title="Nothing matches">
+                  <button className="underline underline-offset-4" onClick={() => setFilters(NO_FILTERS)}>
+                    Clear filters
+                  </button>{" "}
+                  to see everything on this list.
+                </EmptyState>
+              )}
+              {shownGroups.map((g) => (
+                <section key={g.id ?? "none"}>
+                  <h3 className="label mb-2">{g.name}</h3>
+                  <ul className="card divide-y divide-rule">
+                    {g.items.map((item) => (
+                      <li key={item.id} className="flex items-center gap-2 px-3">
+                        <label className="flex min-h-12 flex-1 cursor-pointer items-center gap-3 py-2">
+                          <input
+                            type="checkbox"
+                            checked={item.packed}
+                            disabled={!list.canEdit}
+                            onChange={() => toggle.mutate(item)}
+                            className="peer sr-only"
+                          />
+                          <span
+                            aria-hidden
+                            data-on={item.packed}
+                            className="tick peer-focus-visible:ring-2 peer-focus-visible:ring-ink peer-focus-visible:ring-offset-2"
+                          >
+                            {item.packed && (
+                              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+                                <path d="m5 12 5 5 9-10" />
+                              </svg>
+                            )}
+                          </span>
+                          <span className="flex flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className={item.packed ? "text-muted line-through" : ""}>{item.name}</span>
+                            {item.toBuy && <span className="stamp text-accent-ink">To buy</span>}
+                            <PartStamps partIds={item.partIds} parts={trip.parts} hide={part?.id} />
+                          </span>
+                          {item.quantity > 1 && <span className="font-mono text-sm text-muted">×{item.quantity}</span>}
+                        </label>
+                        {list.canEdit && (
+                          <button
+                            aria-label={item.toBuy ? `${item.name}: bought, clear to buy` : `Flag ${item.name} to buy`}
+                            aria-pressed={item.toBuy}
+                            title={item.toBuy ? "Bought it" : "Need to buy this"}
+                            onClick={() => flagBuy.mutate(item)}
+                            className={`grid h-11 w-10 place-items-center ${item.toBuy ? "text-accent-ink" : "text-muted hover:text-ink"}`}
+                          >
+                            <CartIcon filled={item.toBuy} />
+                          </button>
+                        )}
+                        {list.canEdit && (
+                          <button
+                            aria-label={`Edit ${item.name}`}
+                            title="Edit, move or remove"
+                            onClick={() => setEditing(item)}
+                            className="grid h-11 w-10 place-items-center text-muted hover:text-ink"
+                          >
+                            <PencilIcon />
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </>
+          )}
         </>
+      )}
+      {editing && <EditItem trip={trip} list={list} item={editing} suggestions={suggestions} onClose={() => setEditing(null)} />}
+    </div>
+  );
+}
+
+/** What a category picker has chosen: an existing category, none, or a new name. */
+type CategoryValue = { kind: "existing"; id: string } | { kind: "none" } | { kind: "new"; name: string };
+
+function toChoice(v: CategoryValue): PackingCategoryChoice {
+  if (v.kind === "new") return v.name.trim() ? { newCategory: v.name.trim() } : { categoryId: null };
+  return { categoryId: v.kind === "existing" ? v.id : null };
+}
+
+/** Pick one of the list's categories or type a new one. */
+function CategoryPicker({
+  categories,
+  value,
+  onChange,
+  suggestions,
+  wrap = false,
+}: {
+  categories: PackingCategory[];
+  value: CategoryValue;
+  onChange: (v: CategoryValue) => void;
+  suggestions: string[];
+  /** Wrap chips onto more lines (in a sheet) rather than scroll sideways. */
+  wrap?: boolean;
+}) {
+  const chip = (on: boolean) =>
+    `min-h-10 whitespace-nowrap rounded-full px-3.5 text-sm font-semibold ${on ? "bg-ink text-white" : "bg-card shadow-[inset_0_0_0_1px_var(--color-line)]"}`;
+  const listId = `cat-suggest-${categories[0]?.id ?? "x"}`;
+  const typed = value.kind === "new" ? value.name : "";
+  const twin = typed.trim() ? categories.find((c) => categoryKey(c.name) === categoryKey(typed)) : undefined;
+  const offered = suggestions.filter((s) => !categories.some((c) => categoryKey(c.name) === categoryKey(s)));
+  return (
+    <div className="space-y-2">
+      <div className={wrap ? "flex flex-wrap gap-1.5" : "-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1"} role="group" aria-label="Category">
+        <button type="button" aria-pressed={value.kind === "new"} onClick={() => onChange({ kind: "new", name: "" })} className={chip(value.kind === "new")}>
+          + New category
+        </button>
+        {categories.map((c) => (
+          <button
+            type="button"
+            key={c.id}
+            aria-pressed={value.kind === "existing" && value.id === c.id}
+            onClick={() => onChange({ kind: "existing", id: c.id })}
+            className={chip(value.kind === "existing" && value.id === c.id)}
+          >
+            {c.name}
+          </button>
+        ))}
+        {categories.length > 0 && (
+          <button type="button" aria-pressed={value.kind === "none"} onClick={() => onChange({ kind: "none" })} className={chip(value.kind === "none")}>
+            None
+          </button>
+        )}
+      </div>
+      {value.kind === "new" && (
+        <div>
+          <input
+            className="field"
+            autoFocus
+            value={typed}
+            onChange={(e) => onChange({ kind: "new", name: e.target.value })}
+            placeholder="New category, e.g. Beach or Car"
+            maxLength={40}
+            aria-label="New category name"
+            list={offered.length ? listId : undefined}
+          />
+          {offered.length > 0 && (
+            <datalist id={listId}>
+              {offered.map((s) => (
+                <option key={s} value={s} />
+              ))}
+            </datalist>
+          )}
+          {twin && <p className="mt-1 text-sm text-muted">Goes into your existing “{twin.name}” category.</p>}
+        </div>
       )}
     </div>
   );
 }
 
-function AddItem({ trip, list, part }: { trip: TripDetail; list: PackingList; part: TripPart | null }) {
+const lastCategoryKey = (listId: string) => `packing:lastCategory:${listId}`;
+
+function initialCategory(list: PackingList): CategoryValue {
+  const last = localStorage.getItem(lastCategoryKey(list.id));
+  if (last === "none" && list.categories.length) return { kind: "none" };
+  const found = list.categories.find((c) => c.id === last) ?? list.categories[0];
+  return found ? { kind: "existing", id: found.id } : { kind: "new", name: "" };
+}
+
+function AddItem({ trip, list, part, suggestions }: { trip: TripDetail; list: PackingList; part: TripPart | null; suggestions: string[] }) {
   const qc = useQueryClient();
   const [name, setName] = useState("");
   // New things go with the part in view; leave it empty for the whole trip.
   const [partIds, setPartIds] = useState<string[]>(part ? [part.id] : []);
   const [qty, setQty] = useState(1);
   const [toBuy, setToBuy] = useState(false);
-  const [category, setCategory] = useState<PackingCategory>(() => (localStorage.getItem("packing:lastCategory") as PackingCategory) || "clothes");
+  const [category, setCategory] = useState<CategoryValue>(() => initialCategory(list));
   const add = useMutation({
-    mutationFn: () => api.addPackingItem(trip.id, list.id, { name, category, quantity: qty, toBuy, partIds }),
+    mutationFn: () => api.addPackingItem(trip.id, list.id, { name, quantity: qty, toBuy, partIds, ...toChoice(category) }),
     onSuccess: (item) => {
       qc.setQueryData<PackingList[]>(["packing", trip.id], (old) => old?.map((l) => (l.id === list.id ? { ...l, items: [...l.items, item] } : l)));
+      // A new category came back as an id: pick it for the next thing too.
+      if (category.kind === "new") {
+        qc.invalidateQueries({ queryKey: ["packing", trip.id] });
+        if (item.categoryId) setCategory({ kind: "existing", id: item.categoryId });
+      }
+      localStorage.setItem(lastCategoryKey(list.id), item.categoryId ?? "none");
       setName("");
       setQty(1);
       setToBuy(false);
@@ -342,41 +440,21 @@ function AddItem({ trip, list, part }: { trip: TripDetail; list: PackingList; pa
     e.preventDefault();
     if (name.trim()) add.mutate();
   };
+  const pick = (v: CategoryValue) => {
+    setCategory(v);
+    if (v.kind !== "new") localStorage.setItem(lastCategoryKey(list.id), v.kind === "existing" ? v.id : "none");
+  };
   return (
     <form onSubmit={submit} className="space-y-2">
       <div className="flex gap-2">
         <input className="field flex-1" value={name} onChange={(e) => setName(e.target.value)} placeholder="Add an item…" maxLength={120} aria-label="Item name" />
         <input type="number" min={1} max={99} className="field w-16 px-2 text-center font-mono" value={qty} onChange={(e) => setQty(Math.max(1, Math.min(99, Number(e.target.value) || 1)))} aria-label="Quantity" />
-        <button
-          type="button"
-          aria-pressed={toBuy}
-          aria-label="Need to buy"
-          title="Need to buy"
-          onClick={() => setToBuy((b) => !b)}
-          className={`grid w-12 shrink-0 place-items-center rounded-[14px] ${toBuy ? "bg-peach text-accent-ink shadow-[inset_0_0_0_2px_var(--color-tangerine)]" : "bg-card text-muted shadow-[inset_0_0_0_1px_var(--color-line)]"}`}
-        >
-          <CartIcon filled={toBuy} />
-        </button>
+        <ToBuyToggle on={toBuy} onChange={setToBuy} />
         <button className="btn btn-primary w-12 rounded-[14px] px-0" disabled={add.isPending || !name.trim()} aria-label="Add item">
           +
         </button>
       </div>
-      <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1">
-        {CATEGORY_KEYS.map((c) => (
-          <button
-            type="button"
-            key={c}
-            onClick={() => {
-              setCategory(c);
-              localStorage.setItem("packing:lastCategory", c);
-            }}
-            aria-pressed={category === c}
-            className={`min-h-10 whitespace-nowrap rounded-full px-3.5 text-sm font-semibold ${category === c ? "bg-ink text-white" : "bg-card shadow-[inset_0_0_0_1px_var(--color-line)]"}`}
-          >
-            {PACKING_CATEGORIES[c]}
-          </button>
-        ))}
-      </div>
+      <CategoryPicker categories={list.categories} value={category} onChange={pick} suggestions={suggestions} />
       {trip.parts.length > 0 && (
         <div className="flex items-center gap-2">
           <span className="label shrink-0">For</span>
@@ -390,16 +468,129 @@ function AddItem({ trip, list, part }: { trip: TripDetail; list: PackingList; pa
   );
 }
 
-function TagIcon() {
+function ToBuyToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label="Need to buy"
+      title="Need to buy"
+      onClick={() => onChange(!on)}
+      className={`grid min-h-11 w-12 shrink-0 place-items-center rounded-[14px] ${on ? "bg-peach text-accent-ink shadow-[inset_0_0_0_2px_var(--color-tangerine)]" : "bg-card text-muted shadow-[inset_0_0_0_1px_var(--color-line)]"}`}
+    >
+      <CartIcon filled={on} />
+    </button>
+  );
+}
+
+/** Change everything about an item: name, amount, category, parts, to buy. Or remove it. */
+function EditItem({
+  trip,
+  list,
+  item,
+  suggestions,
+  onClose,
+}: {
+  trip: TripDetail;
+  list: PackingList;
+  item: PackingItem;
+  suggestions: string[];
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const key = ["packing", trip.id];
+  const [name, setName] = useState(item.name);
+  const [qty, setQty] = useState(item.quantity);
+  const [toBuy, setToBuy] = useState(item.toBuy);
+  const [partIds, setPartIds] = useState(item.partIds);
+  const [category, setCategory] = useState<CategoryValue>(() =>
+    item.categoryId && list.categories.some((c) => c.id === item.categoryId) ? { kind: "existing", id: item.categoryId } : { kind: "none" },
+  );
+  const save = useMutation({
+    mutationFn: () =>
+      api.updatePackingItem(trip.id, item.id, {
+        name,
+        quantity: qty,
+        toBuy,
+        ...(trip.parts.length ? { partIds } : {}),
+        ...toChoice(category),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: key });
+      onClose();
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () => api.deletePackingItem(trip.id, item.id),
+    onSuccess: () => {
+      qc.setQueryData<PackingList[]>(key, (old) => old?.map((l) => (l.id === list.id ? { ...l, items: l.items.filter((i) => i.id !== item.id) } : l)));
+      onClose();
+    },
+  });
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (name.trim()) save.mutate();
+  };
+  return (
+    <Sheet title={`Edit ${item.name}`} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-xl font-bold">Edit item</h2>
+          <CloseButton onClick={onClose} />
+        </div>
+        <div className="flex items-end gap-2">
+          <label className="flex-1">
+            <span className="label mb-1 block">Item</span>
+            <input className="field" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required />
+          </label>
+          <label>
+            <span className="label mb-1 block">How many</span>
+            <input type="number" min={1} max={99} className="field w-20 px-2 text-center font-mono" value={qty} onChange={(e) => setQty(Math.max(1, Math.min(99, Number(e.target.value) || 1)))} />
+          </label>
+          <ToBuyToggle on={toBuy} onChange={setToBuy} />
+        </div>
+        <div>
+          <span className="label mb-1.5 block">Category</span>
+          <CategoryPicker categories={list.categories} value={category} onChange={setCategory} suggestions={suggestions} wrap />
+        </div>
+        {trip.parts.length > 0 && (
+          <div>
+            <span className="label mb-1.5 block">For</span>
+            <PartPicker parts={trip.parts} value={partIds} onChange={setPartIds} label={`Parts for ${item.name}`} />
+          </div>
+        )}
+        <FormError error={save.error ?? remove.error} />
+        <div className="flex items-center justify-between gap-3 border-t border-rule pt-4">
+          <button type="button" className="btn btn-danger min-h-11" disabled={remove.isPending} onClick={() => remove.mutate()}>
+            Remove
+          </button>
+          <button className="btn btn-primary min-h-11 px-5" disabled={save.isPending || !name.trim()}>
+            Save
+          </button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}
+
+function PencilIcon() {
   return (
     <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" />
-      <circle cx="7.5" cy="7.5" r="1.5" />
+      <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" />
+      <path d="m13.5 6.5 4 4" />
     </svg>
   );
 }
 
-function CartIcon({ filled = false }: { filled?: boolean }) {
+function ArrangeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M7 4v16M4 7l3-3 3 3M17 20V4M14 17l3 3 3-3" />
+    </svg>
+  );
+}
+
+export function CartIcon({ filled = false }: { filled?: boolean }) {
   return (
     <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M3 4h2.2l2.3 11h10.8l2-8H6.4" fill={filled ? "currentColor" : "none"} fillOpacity={filled ? 0.22 : 0} />

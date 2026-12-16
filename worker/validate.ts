@@ -151,20 +151,33 @@ export function checkItemOrder(i: { day: string; startTime: string | null; endDa
   }
 }
 
-const PACKING_CATEGORY_KEYS = ["clothes", "toiletries", "tech", "documents", "health", "gear", "other"];
+/** A category name: trimmed, single-spaced, 1 to 40 characters. */
+export function parseCategoryName(v: unknown): string {
+  const name = optionalString(v, "Category", 60)?.replace(/\s+/g, " ");
+  if (!name) throw bad("Name the category");
+  if (name.length > 40) throw bad("Category names can be up to 40 characters");
+  return name;
+}
 
+/**
+ * Validates a packing item (create) or a partial one (update). The category is
+ * either an existing one (`categoryId`, null for none) or a new name
+ * (`newCategory`), which the route finds or creates on the item's list.
+ */
 export function parsePackingItem(body: unknown, partial: boolean) {
   if (!body || typeof body !== "object") throw bad("Expected a JSON object");
   const b = body as Record<string, unknown>;
-  const out: { name?: string; category?: string; quantity?: number; packed?: boolean; toBuy?: boolean } = {};
+  const out: { name?: string; categoryId?: string | null; newCategory?: string; quantity?: number; packed?: boolean; toBuy?: boolean } = {};
   if (!partial || "name" in b) {
     const name = optionalString(b.name, "Item", 120);
     if (!name) throw bad("Name the item");
     out.name = name;
   }
-  if ("category" in b) {
-    if (typeof b.category !== "string" || !PACKING_CATEGORY_KEYS.includes(b.category)) throw bad("Unknown category");
-    out.category = b.category;
+  if (b.newCategory !== undefined && b.newCategory !== null && b.newCategory !== "") {
+    out.newCategory = parseCategoryName(b.newCategory);
+  } else if ("categoryId" in b) {
+    if (b.categoryId !== null && typeof b.categoryId !== "string") throw bad("Unknown category");
+    out.categoryId = (b.categoryId as string | null) || null;
   }
   if ("quantity" in b) {
     const q = Number(b.quantity);
@@ -174,6 +187,15 @@ export function parsePackingItem(body: unknown, partial: boolean) {
   if ("packed" in b) out.packed = !!b.packed;
   if ("toBuy" in b) out.toBuy = !!b.toBuy;
   return out;
+}
+
+/** A list of distinct ids, e.g. a new order for items or categories. */
+export function parseIdList(raw: unknown, field: string, max = 500): string[] {
+  if (!Array.isArray(raw) || raw.some((v) => typeof v !== "string")) throw bad(`${field} must be a list`);
+  if (raw.length > max) throw bad(`${field} is too long`);
+  const ids = [...new Set(raw as string[])];
+  if (ids.length !== raw.length) throw bad(`${field} has repeats`);
+  return ids;
 }
 
 /** Validates a job (create) or a partial one (update). Assignee and parts are checked by the route. */
