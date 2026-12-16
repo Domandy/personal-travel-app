@@ -1,6 +1,7 @@
 import type { ChargerResult, PlaceResult, PlaceSuggestion, RouteResult, ExpenseInput, Vehicle, VehicleSummary, VehicleUse, PackingItem, PackingList, Job, JobInput, ItineraryInput, ItineraryItem, InviteEmailStatus, Me, Member, Role, TripDetail, TripInput, TripWithRole } from "../../shared/types";
 import type { TripPart } from "../../shared/parts";
 import type { Memory, MemoryKind } from "../../shared/memories";
+import type { TripWeather } from "../../shared/weather";
 
 export type PartInput = Pick<TripPart, "name" | "startDate" | "endDate" | "color">;
 
@@ -73,6 +74,7 @@ export const api = {
     request(`/trips/${tripId}/members/${encodeURIComponent(email)}`, { method: "DELETE" }),
 
   itinerary: (tripId: string) => request<ItineraryItem[]>(`/trips/${tripId}/itinerary`),
+  weather: (tripId: string) => request<TripWeather>(`/trips/${tripId}/weather`),
   addItem: (tripId: string, input: ItemPayload) =>
     request<ItineraryItem>(`/trips/${tripId}/itinerary`, { method: "POST", body: body(input) }),
   updateItem: (tripId: string, itemId: string, input: ItemPayload) =>

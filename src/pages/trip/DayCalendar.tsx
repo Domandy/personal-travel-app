@@ -63,7 +63,7 @@ export function DayCalendar({ day, days, base }: { day: string; days: string[]; 
         aria-haspopup="dialog"
         className="flex min-h-11 items-center gap-2 text-left"
       >
-        <h2 className="text-[1.75rem] font-extrabold leading-tight tracking-tight">
+        <h2 className="text-2xl font-extrabold leading-tight tracking-tight sm:text-[1.75rem]">
           {formatWeekday(day)}, {formatDayMonth(day)}
         </h2>
         <svg viewBox="0 0 24 24" className={`h-5 w-5 shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
