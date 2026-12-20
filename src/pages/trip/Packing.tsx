@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import type { QueryClient } from "@tanstack/react-query";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { categoryKey, type PackingCategory, type PackingItem, type PackingList, type TripDetail } from "../../../shared/types";
@@ -10,7 +11,7 @@ import { FilterChip, FilterGroup, FilterMenu } from "../../components/FilterMenu
 import { CloseButton, Sheet } from "../../components/Sheet";
 import { PartPicker, PartStamps, usePartView } from "./parts";
 import { ArrangeList } from "./PackingArrange";
-import { groupItems } from "./packingGroups";
+import { groupItems, whyHidden } from "./packingGroups";
 
 /** Filter key for items with no category. Real categories use categoryKey(name), so filters carry across lists. */
 const NO_CATEGORY = "";
@@ -29,7 +30,7 @@ function listLabel(list: PackingList, me: string) {
 }
 
 export function Packing() {
-  const { trip, part, taggedInView } = usePartView();
+  const { trip, part, taggedInView, setPartId } = usePartView();
   const me = useMe();
   const [params, setParams] = useSearchParams();
   const lists = useQuery({ queryKey: ["packing", trip.id], queryFn: () => api.packing(trip.id) });
@@ -77,6 +78,7 @@ export function Packing() {
         list={current}
         me={email}
         part={part}
+        showWholeTrip={() => setPartId(null)}
         items={taggedInView(current.items)}
         filters={filters}
         setFilters={setFilters}
@@ -91,6 +93,7 @@ function ListView({
   list,
   me,
   part,
+  showWholeTrip,
   items: inView,
   filters,
   setFilters,
@@ -100,6 +103,7 @@ function ListView({
   list: PackingList;
   me: string;
   part: TripPart | null;
+  showWholeTrip: () => void;
   items: PackingItem[];
   filters: Filters;
   setFilters: (f: Filters) => void;
@@ -154,6 +158,29 @@ function ListView({
     .map((g) => ({ ...g, items: g.items.filter(matches) }))
     .filter((g) => g.items.length);
   const shown = shownGroups.reduce((n, g) => n + g.items.length, 0);
+  // Something just added may not show here; AddItem says why, so it doesn't look lost.
+  const hiddenReason = (item: PackingItem): HiddenNotice | null => {
+    const category = list.categories.find((c) => c.id === item.categoryId);
+    const why = whyHidden(item, {
+      partId: part?.id ?? null,
+      toBuyOnly: filters.toBuy,
+      hidePacked: filters.hidePacked,
+      pickedCategories: pickedCats,
+      categoryKey: category ? categoryKey(category.name) : NO_CATEGORY,
+    });
+    if (why === "part") {
+      const names = trip.parts.filter((p) => item.partIds.includes(p.id)).map((p) => p.name);
+      return {
+        text: `Added “${item.name}” for ${names.join(" and ") || "another part"}. It's hidden while you're looking at ${part?.name}.`,
+        action: "Show whole trip",
+        onAction: showWholeTrip,
+      };
+    }
+    if (why === "filters") {
+      return { text: `Added “${item.name}”. Your filters are hiding it.`, action: "Clear filters", onAction: () => setFilters(NO_FILTERS) };
+    }
+    return null;
+  };
   const toggleCategory = (c: string) =>
     setFilters({ ...filters, categories: pickedCats.includes(c) ? pickedCats.filter((x) => x !== c) : [...pickedCats, c] });
 
@@ -205,7 +232,7 @@ function ListView({
         <ArrangeList trip={trip} list={list} items={inView} onDone={() => setArranging(false)} />
       ) : (
         <>
-          {list.canEdit && <AddItem key={part?.id ?? "all"} trip={trip} list={list} part={part} suggestions={suggestions} />}
+          {list.canEdit && <AddItem key={part?.id ?? "all"} trip={trip} list={list} part={part} suggestions={suggestions} hiddenReason={hiddenReason} />}
 
           {total === 0 ? (
             <EmptyState title="Nothing on this list yet">{list.canEdit ? "Add the first thing above." : "Nothing has been added yet."}</EmptyState>
@@ -413,8 +440,41 @@ function initialCategory(list: PackingList): CategoryValue {
   return found ? { kind: "existing", id: found.id } : { kind: "new", name: "" };
 }
 
-function AddItem({ trip, list, part, suggestions }: { trip: TripDetail; list: PackingList; part: TripPart | null; suggestions: string[] }) {
+interface HiddenNotice {
+  text: string;
+  action: string;
+  onAction: () => void;
+}
+
+/**
+ * Puts a newly added item into the cached lists. Any refetch already under way
+ * started before the item existed, so it's cancelled rather than allowed to land
+ * afterwards and drop the item. A fresh fetch then brings in its real order.
+ */
+async function addToCache(qc: QueryClient, tripId: string, item: PackingItem) {
+  const key = ["packing", tripId];
+  await qc.cancelQueries({ queryKey: key });
+  qc.setQueryData<PackingList[]>(key, (old) =>
+    old?.map((l) => (l.id === item.listId ? { ...l, items: [...l.items.filter((i) => i.id !== item.id), item] } : l)),
+  );
+  void qc.invalidateQueries({ queryKey: key });
+}
+
+function AddItem({
+  trip,
+  list,
+  part,
+  suggestions,
+  hiddenReason,
+}: {
+  trip: TripDetail;
+  list: PackingList;
+  part: TripPart | null;
+  suggestions: string[];
+  hiddenReason: (item: PackingItem) => HiddenNotice | null;
+}) {
   const qc = useQueryClient();
+  const [notice, setNotice] = useState<HiddenNotice | null>(null);
   const [name, setName] = useState("");
   // New things go with the part in view; leave it empty for the whole trip.
   const [partIds, setPartIds] = useState<string[]>(part ? [part.id] : []);
@@ -423,21 +483,20 @@ function AddItem({ trip, list, part, suggestions }: { trip: TripDetail; list: Pa
   const [category, setCategory] = useState<CategoryValue>(() => initialCategory(list));
   const add = useMutation({
     mutationFn: () => api.addPackingItem(trip.id, list.id, { name, quantity: qty, toBuy, partIds, ...toChoice(category) }),
-    onSuccess: (item) => {
-      qc.setQueryData<PackingList[]>(["packing", trip.id], (old) => old?.map((l) => (l.id === list.id ? { ...l, items: [...l.items, item] } : l)));
+    onSuccess: async (item) => {
+      setNotice(hiddenReason(item));
       // A new category came back as an id: pick it for the next thing too.
-      if (category.kind === "new") {
-        qc.invalidateQueries({ queryKey: ["packing", trip.id] });
-        if (item.categoryId) setCategory({ kind: "existing", id: item.categoryId });
-      }
+      if (category.kind === "new" && item.categoryId) setCategory({ kind: "existing", id: item.categoryId });
       localStorage.setItem(lastCategoryKey(list.id), item.categoryId ?? "none");
       setName("");
       setQty(1);
       setToBuy(false);
+      await addToCache(qc, trip.id, item);
     },
   });
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    setNotice(null);
     if (name.trim()) add.mutate();
   };
   const pick = (v: CategoryValue) => {
@@ -464,6 +523,21 @@ function AddItem({ trip, list, part, suggestions }: { trip: TripDetail; list: Pa
         </div>
       )}
       <FormError error={add.error} />
+      {notice && (
+        <p role="status" className="flex flex-wrap items-center gap-x-2 rounded-xl bg-soft px-3 py-2 text-sm">
+          <span>{notice.text}</span>
+          <button
+            type="button"
+            className="min-h-11 font-bold underline decoration-2 underline-offset-4"
+            onClick={() => {
+              notice.onAction();
+              setNotice(null);
+            }}
+          >
+            {notice.action}
+          </button>
+        </p>
+      )}
     </form>
   );
 }
