@@ -6,6 +6,8 @@ const ICONS = {
   itinerary: "M3 6h4M3 12h4M3 18h4M10 6h11M10 12h11M10 18h7",
   // Clipboard with a tick.
   jobs: "M9 4h6v3H9zM9 5.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7.5a2 2 0 0 0-2-2h-2M9 14l2 2 4-4.5",
+  // Coin with a dollar sign: money.
+  costs: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM14.8 9.2A3.2 3.2 0 0 0 12 8c-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2a3.2 3.2 0 0 1-2.8-1.2M12 6.5V8M12 16.8v1.7",
   // Rolling suitcase: pull handle, body with a strap, two wheels.
   packing: "M10 7.5V3h4v4.5M8 7.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9.5a2 2 0 0 1 2-2zM6 12.5h12M9 21.5h.01M15 21.5h.01",
   // Photo with a sun and hills.
@@ -19,6 +21,7 @@ const ICONS = {
 const TINTS = {
   itinerary: { bg: "#DDEFD9", on: "#7FB77E", ink: "#173D2A" },
   jobs: { bg: "#D6EFE6", on: "#8ED1B6", ink: "#0F3B2C" },
+  costs: { bg: "#FFE3CF", on: "#FFC08F", ink: "#5A2E10" },
   packing: { bg: "#FFF0B3", on: "#F5C45E", ink: "#4A3600" },
   memories: { bg: "#FFE3CF", on: "#FFB27A", ink: "#5A2E10" },
   people: { bg: "#E4DEFF", on: "#B4A9F0", ink: "#2E2560" },
@@ -27,9 +30,10 @@ const TINTS = {
 
 type Key = keyof typeof ICONS;
 
-function Icon({ k, className = "h-[22px] w-[22px]" }: { k: Key; className?: string }) {
+/** Stroke follows the label: regular weight → 2, the active (extrabold) label → 2.5. */
+function Icon({ k, on = false, className = "h-[22px] w-[22px]" }: { k: Key; on?: boolean; className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg viewBox="0 0 24 24" className={`${on ? "icon-strong" : "icon"} ${className}`} fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d={ICONS[k]} />
     </svg>
   );
@@ -39,6 +43,7 @@ function Icon({ k, className = "h-[22px] w-[22px]" }: { k: Key; className?: stri
 export const SECTION_PERMISSION: Record<Key, Permission> = {
   itinerary: "itinerary:view",
   jobs: "jobs:view",
+  costs: "costs:view",
   packing: "packing:view",
   memories: "memories:view",
   people: "people:view",
@@ -51,6 +56,7 @@ function useSections(trip: TripDetail) {
   const all: { key: Key; to: string; label: string; end?: boolean }[] = [
     { key: "itinerary", to: base, label: "Itinerary", end: true },
     { key: "jobs", to: `${base}/jobs`, label: "Jobs" },
+    { key: "costs", to: `${base}/costs`, label: "Costs" },
     { key: "packing", to: `${base}/packing`, label: "Packing" },
     { key: "memories", to: `${base}/memories`, label: "Memories" },
     { key: "people", to: `${base}/people`, label: "People" },
@@ -85,7 +91,7 @@ export function TripBottomNav({ trip }: { trip: TripDetail }) {
                       className={`grid h-11 w-11 place-items-center rounded-2xl transition-colors ${on ? "shadow-[0_6px_14px_rgb(63_65_78/0.18)]" : ""}`}
                       style={on ? { background: t.on, color: t.ink } : undefined}
                     >
-                      <Icon k={s.key} />
+                      <Icon k={s.key} on={on} />
                     </span>
                     <span className={on ? "font-extrabold text-ink" : ""}>{s.label}</span>
                   </>

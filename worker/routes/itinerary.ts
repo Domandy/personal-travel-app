@@ -24,13 +24,13 @@ async function checkVehicle(db: DB, tripId: string, details: Record<string, unkn
   if (!row) throw new HTTPException(400, { message: "That vehicle isn't available on this trip" });
 }
 
-async function replaceExpenses(db: DB, itemId: string, raw: unknown) {
+async function replaceExpenses(db: DB, tripId: string, itemId: string, raw: unknown) {
   const list = parseExpenses(raw);
   const del = db.delete(itemExpenses).where(eq(itemExpenses.itemId, itemId));
   if (!list.length) return void (await del);
   await db.batch([
     del,
-    db.insert(itemExpenses).values(list.map((e, i) => ({ id: crypto.randomUUID(), itemId, position: i, ...e }))),
+    db.insert(itemExpenses).values(list.map((e, i) => ({ id: crypto.randomUUID(), tripId, itemId, position: i, ...e }))),
   ]);
 }
 
@@ -99,7 +99,7 @@ export const itineraryRoutes = new Hono<AppEnv>()
       .values({ id: crypto.randomUUID(), tripId, title: input.title!, day: input.day!, ...input, ...travel, createdBy: email })
       .returning()
       .get();
-    if ("expenses" in body) await replaceExpenses(db, item.id, body.expenses);
+    if ("expenses" in body) await replaceExpenses(db, tripId, item.id, body.expenses);
     if (partIds.length) await setTags(db, tripId, "itinerary", item.id, partIds);
     return c.json((await withVehicles(db, [item]))[0], 201);
   })
@@ -139,7 +139,7 @@ export const itineraryRoutes = new Hono<AppEnv>()
       .where(eq(itineraryItems.id, itemId))
       .returning()
       .get();
-    if ("expenses" in body) await replaceExpenses(db, item.id, body.expenses);
+    if ("expenses" in body) await replaceExpenses(db, tripId, item.id, body.expenses);
     if ("partIds" in body) await setTags(db, tripId, "itinerary", item.id, partIds);
     return c.json((await withVehicles(db, [item]))[0]);
   })
@@ -156,6 +156,22 @@ export const itineraryRoutes = new Hono<AppEnv>()
     if (!existing) return c.json({ ok: true });
     const tags = (await tagsFor(db, tripId, "itinerary", [itemId])).get(itemId) ?? [];
     if (!canSeePlan(access, { ...existing, partIds: tags })) throw new HTTPException(404, { message: "Item not found" });
+    // Costs outlive their plan unless the caller says otherwise: by default they
+    // become extra costs, named after the plan so they're still recognisable.
+    const costs = c.req.query("costs") === "delete" ? "delete" : "keep";
+    if (costs === "delete") {
+      await db.delete(itemExpenses).where(eq(itemExpenses.itemId, itemId));
+    } else {
+      const own = await db.select().from(itemExpenses).where(eq(itemExpenses.itemId, itemId)).all();
+      for (const e of own) {
+        await db
+          .update(itemExpenses)
+          .set({ itemId: null, label: e.label ?? existing.title, incurredOn: e.incurredOn ?? existing.day })
+          .where(eq(itemExpenses.id, e.id));
+        // Keep who can see it: an extra from a plan in one part stays in that part.
+        if (tags.length) await setTags(db, tripId, "cost", e.id, tags);
+      }
+    }
     await setTags(db, tripId, "itinerary", itemId, []);
     await db.delete(itineraryItems).where(eq(itineraryItems.id, itemId));
     return c.json({ ok: true });

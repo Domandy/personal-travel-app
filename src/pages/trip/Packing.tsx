@@ -278,11 +278,9 @@ function ListView({
                             data-on={item.packed}
                             className="tick peer-focus-visible:ring-2 peer-focus-visible:ring-ink peer-focus-visible:ring-offset-2"
                           >
-                            {item.packed && (
-                              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
-                                <path d="m5 12 5 5 9-10" />
-                              </svg>
-                            )}
+                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+                              <path d="m5 12 5 5 9-10" />
+                            </svg>
                           </span>
                           <span className="flex flex-1 flex-wrap items-center gap-x-2 gap-y-1">
                             <span className={item.packed ? "text-muted line-through" : ""}>{item.name}</span>

@@ -99,7 +99,7 @@ export function MemoryViewer({
         ))}
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/55 to-transparent px-3.5 pb-10 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <div className="pointer-events-none absolute inset-x-0 top-0 bg-linear-to-b/oklch from-black/55 to-transparent px-3.5 pb-10 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <div className="flex gap-1" aria-hidden>
           {sameDay.map((x, i) => (
             <span key={x.id} className={`h-1 flex-1 rounded-full ${i <= pos ? "bg-white" : "bg-white/35"}`} />
@@ -122,7 +122,7 @@ export function MemoryViewer({
       </div>
 
       {(m.kind !== "note" || plan) && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-16">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t/oklch from-black/70 to-transparent px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-16">
           <div className="mx-auto max-w-xl">
             {plan && (
               <Link

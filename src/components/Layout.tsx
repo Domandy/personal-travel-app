@@ -22,7 +22,7 @@ export function Layout() {
           to="/profile"
           aria-label="You and app settings"
           aria-current={pathname.startsWith("/profile") || pathname.startsWith("/vehicles") ? "page" : undefined}
-          className="grid h-11 w-11 place-items-center rounded-full bg-cream font-extrabold text-[#8a5a00] aria-[current=page]:ring-2 aria-[current=page]:ring-ink aria-[current=page]:ring-offset-2 aria-[current=page]:ring-offset-paper"
+          className="grid h-11 w-11 place-items-center rounded-full bg-cream font-extrabold text-[oklch(45%_0.09_75)] dark:text-[oklch(88%_0.09_95)] aria-[current=page]:ring-2 aria-[current=page]:ring-ink aria-[current=page]:ring-offset-2 aria-[current=page]:ring-offset-paper"
         >
           {initial}
         </Link>

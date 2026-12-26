@@ -38,8 +38,8 @@ export function TripDockCard({ trip, visible }: { trip: TripWithRole; visible: b
           </p>
           {(countdown || trip.archived) && (
             <p className="flex flex-wrap gap-2 pt-1.5">
-              {countdown && <span className="rounded-full bg-white/85 px-2.5 py-1 font-mono text-xs font-extrabold text-ink">{countdown}</span>}
-              {trip.archived && <span className="rounded-full bg-white/85 px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider text-muted">Archived</span>}
+              {countdown && <span className="rounded-full bg-card/85 px-2.5 py-1 font-mono text-xs font-extrabold text-ink">{countdown}</span>}
+              {trip.archived && <span className="rounded-full bg-card/85 px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider text-muted">Archived</span>}
             </p>
           )}
         </div>

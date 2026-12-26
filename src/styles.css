@@ -9,33 +9,33 @@
  * left for content.
  */
 @theme {
-  --color-paper: #f7f5f0;
-  --color-card: #ffffff;
-  --color-ink: #3f414e;
-  --color-muted: #6a6c7a;
-  --color-rule: #ececf0;
-  --color-line: #e6e6eb;
-  --color-line-strong: #d0d2da;
-  --color-soft: #f2f2f5;
+  --color-paper: oklch(97% 0.007 89);
+  --color-card: oklch(100% 0 0);
+  --color-ink: oklch(37.9% 0.022 278);
+  --color-muted: oklch(53.4% 0.022 279);
+  --color-rule: oklch(37.9% 0.022 278 / 0.09);
+  --color-line: oklch(37.9% 0.022 278 / 0.11);
+  --color-line-strong: oklch(37.9% 0.022 278 / 0.2);
+  --color-soft: oklch(96.2% 0.004 286);
 
   /* Brand palette. */
-  --color-leaf: #7fb77e;
-  --color-forest: #2f6b4f;
-  --color-mint: #ddefd9;
-  --color-apricot: #ffc08f;
-  --color-tangerine: #ff9f5a;
-  --color-peach: #ffe3cf;
-  --color-butter: #fff0b3;
-  --color-cream: #fff3c4;
-  --color-lilac: #e4deff;
-  --color-lilac-ink: #3b3170;
+  --color-leaf: oklch(72.6% 0.1 144);
+  --color-forest: oklch(47.9% 0.078 161);
+  --color-mint: oklch(93.3% 0.035 140);
+  --color-apricot: oklch(85.4% 0.097 59);
+  --color-tangerine: oklch(78.7% 0.142 55);
+  --color-peach: oklch(93.4% 0.041 58);
+  --color-butter: oklch(95.3% 0.079 96);
+  --color-cream: oklch(96.2% 0.062 95);
+  --color-lilac: oklch(91.5% 0.045 294);
+  --color-lilac-ink: oklch(35.9% 0.105 287);
 
   /* Roles. */
-  --color-accent: #ff9f5a;
-  --color-accent-ink: #a2441a;
-  --color-ok: #2f6b4f;
-  --color-warn: #a2441a;
-  --color-danger: #b23a2b;
+  --color-accent: oklch(78.7% 0.142 55);
+  --color-accent-ink: oklch(50.6% 0.136 42);
+  --color-ok: oklch(47.9% 0.078 161);
+  --color-warn: oklch(50.6% 0.136 42);
+  --color-danger: oklch(52.1% 0.158 30);
 
   --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
@@ -43,6 +43,8 @@
   --font-mono: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
 
   --shadow-soft: 0 1px 2px rgb(63 65 78 / 0.05), 0 6px 18px rgb(63 65 78 / 0.07);
+  /* Hairline that blends into any surface (alpha, never a solid hex). */
+  --hairline: 0 0 0 1px rgb(0 0 0 / 0.08);
   --shadow-hard: var(--shadow-soft);
   --shadow-hard-sm: 0 1px 2px rgb(63 65 78 / 0.06), 0 3px 8px rgb(63 65 78 / 0.06);
   --radius-card: 16px;
@@ -79,7 +81,7 @@
   .card {
     background: var(--color-card);
     border-radius: var(--radius-card);
-    box-shadow: var(--shadow-soft);
+    box-shadow: var(--hairline), var(--shadow-soft);
   }
   .label {
     font-size: 0.75rem;
@@ -110,34 +112,34 @@
   }
   .btn-primary {
     background: var(--color-ink);
-    color: #fff;
+    color: var(--color-card);
   }
   .btn-accent {
-    background: var(--color-leaf);
-    color: #173d2a;
-    box-shadow: 0 6px 14px rgb(127 183 126 / 0.35);
+    background: linear-gradient(135deg in oklch, var(--color-leaf), oklch(80% 0.12 130));
+    color: oklch(32.6% 0.055 159);
+    box-shadow: 0 6px 14px oklch(72.6% 0.1 144 / 0.35);
   }
   .btn-ghost {
     background: transparent;
   }
   .btn-danger {
-    background: #fbe7e4;
+    background: oklch(94.3% 0.022 28);
     color: var(--color-danger);
   }
   .field {
     width: 100%;
     min-height: 3rem;
     padding: 0.6rem 0.9rem;
-    border: 1px solid transparent;
+    border: 1px solid rgb(0 0 0 / 0.06);
     border-radius: 14px;
     background: var(--color-soft);
     font-size: 1rem;
   }
   .field:focus {
     outline: none;
-    background: #fff;
+    background: var(--color-card);
     border-color: var(--color-leaf);
-    box-shadow: 0 0 0 3px rgb(127 183 126 / 0.25);
+    box-shadow: 0 0 0 3px oklch(72.6% 0.1 144 / 0.25);
   }
   /* A plain divider; kept under its old name so existing markup still works. */
   .perforation {
@@ -151,7 +153,7 @@
     align-items: center;
     padding: 0.2rem 0.6rem;
     border-radius: 999px;
-    background: color-mix(in srgb, currentColor 13%, white);
+    background: color-mix(in oklch, currentColor 13%, var(--color-card));
     font-size: 0.6875rem;
     font-weight: 800;
     letter-spacing: 0.06em;
@@ -178,5 +180,63 @@
   .tick[data-on="true"] {
     background: var(--color-leaf);
     box-shadow: none;
+  }
+  /* Icon swap: the outgoing icon blurs as it fades, the incoming one sharpens. */
+  .tick > svg {
+    transition: opacity 160ms ease, filter 160ms ease, transform 160ms ease;
+  }
+  .tick[data-on="false"] > svg {
+    opacity: 0;
+    filter: blur(4px);
+    transform: scale(0.6);
+  }
+  @starting-style {
+    .tick[data-on="true"] > svg {
+      opacity: 0;
+      filter: blur(4px);
+      transform: scale(0.6);
+    }
+  }
+  /* Icons take their stroke from the weight of the text beside them. */
+  .icon {
+    stroke-width: 2;
+  }
+  .icon-strong {
+    stroke-width: 2.5;
+  }
+  /* Horizontal strips fade out at the edges once they actually scroll. */
+  .fade-x[data-overflow="true"] {
+    -webkit-mask: linear-gradient(90deg, transparent, black 15% 85%, transparent);
+    mask: linear-gradient(90deg, transparent, black 15% 85%, transparent);
+  }
+}
+
+/*
+ * Dark mode: no shadows to speak of on dark, so depth comes from lightness.
+ * The page is the darkest layer and every raised surface steps lighter.
+ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-paper: oklch(19% 0.012 278);
+    --color-card: oklch(25% 0.014 278);
+    --color-soft: oklch(31% 0.016 278);
+    --color-ink: oklch(94% 0.008 90);
+    --color-muted: oklch(74% 0.018 280);
+    --color-rule: oklch(100% 0 0 / 0.08);
+    --color-line: oklch(100% 0 0 / 0.1);
+    --color-line-strong: oklch(100% 0 0 / 0.22);
+    --color-cream: oklch(40% 0.06 90);
+    --hairline: 0 0 0 1px rgb(255 255 255 / 0.07);
+    --shadow-soft: 0 0 0 0 transparent;
+    --shadow-hard-sm: 0 0 0 0 transparent;
+    color-scheme: dark;
+  }
+  .btn-primary {
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+  .btn-danger {
+    background: oklch(32% 0.07 28);
+    color: oklch(82% 0.09 28);
   }
 }

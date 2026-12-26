@@ -181,11 +181,9 @@ function JobRow({
       <label className="grid min-h-12 cursor-pointer place-items-center">
         <input type="checkbox" checked={job.done} disabled={!editable} onChange={onToggle} className="peer sr-only" aria-label={`${job.title} done`} />
         <span aria-hidden data-on={job.done} className="tick peer-focus-visible:ring-2 peer-focus-visible:ring-ink peer-focus-visible:ring-offset-2">
-          {job.done && (
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
-              <path d="m5 12 5 5 9-10" />
-            </svg>
-          )}
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+            <path d="m5 12 5 5 9-10" />
+          </svg>
         </span>
       </label>
       <button type="button" onClick={onOpen} className="min-h-12 flex-1 py-2.5 text-left" aria-label={`${job.title}: ${editable ? "edit" : "details"}`}>
