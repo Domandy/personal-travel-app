@@ -30,10 +30,9 @@ const TINTS = {
 
 type Key = keyof typeof ICONS;
 
-/** Stroke follows the label: regular weight → 2, the active (extrabold) label → 2.5. */
-function Icon({ k, on = false, className = "h-[22px] w-[22px]" }: { k: Key; on?: boolean; className?: string }) {
+function Icon({ k, className = "h-[22px] w-[22px]" }: { k: Key; className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={`${on ? "icon-strong" : "icon"} ${className}`} fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d={ICONS[k]} />
     </svg>
   );
@@ -91,7 +90,7 @@ export function TripBottomNav({ trip }: { trip: TripDetail }) {
                       className={`grid h-11 w-11 place-items-center rounded-2xl transition-colors ${on ? "shadow-[0_6px_14px_rgb(63_65_78/0.18)]" : ""}`}
                       style={on ? { background: t.on, color: t.ink } : undefined}
                     >
-                      <Icon k={s.key} on={on} />
+                      <Icon k={s.key} />
                     </span>
                     <span className={on ? "font-extrabold text-ink" : ""}>{s.label}</span>
                   </>
