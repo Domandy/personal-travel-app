@@ -113,6 +113,8 @@ export interface ItineraryItem {
   /** Present when details.vehicleId points at a known vehicle. */
   vehicle?: VehicleSummary | null;
   expenses: Expense[];
+  /** Called off but kept on the plan, crossed out. */
+  cancelled: boolean;
   /** Parts this plan is tagged with. Empty means it goes by its dates. */
   partIds: string[];
 }
@@ -131,7 +133,8 @@ export const EXPENSE_CATEGORIES: Record<ExpenseCategory, string> = {
 
 export interface Expense {
   id: string;
-  itemId: string;
+  /** null = an extra cost that isn't tied to a plan. */
+  itemId: string | null;
   category: ExpenseCategory;
   label: string | null;
   amountMinor: number;
@@ -139,6 +142,23 @@ export interface Expense {
   paid: boolean;
   position: number;
 }
+
+/** A cost as the Costs screen lists it. */
+export interface Cost extends Expense {
+  tripId: string;
+  /** YYYY-MM-DD it was spent or is due. */
+  incurredOn: string | null;
+  /** Trip parts it is tagged with (extras only). Empty means the whole trip. */
+  partIds: string[];
+  /** The plan it belongs to, if any. */
+  item: { id: string; title: string; day: string; cancelled: boolean } | null;
+}
+
+/**
+ * A cost is "extra" when it isn't part of the plan as it stands: it has no
+ * plan, or its plan was cancelled. Everything else is "on the plan".
+ */
+export const isExtraCost = (c: Pick<Cost, "item">) => !c.item || c.item.cancelled;
 
 /** What the client sends: amounts as decimals. */
 export interface ExpenseInput {
@@ -152,6 +172,7 @@ export interface ExpenseInput {
 export type ItineraryInput = Pick<
   ItineraryItem,
   | "type"
+  | "cancelled"
   | "title"
   | "day"
   | "startTime"

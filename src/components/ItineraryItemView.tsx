@@ -167,7 +167,8 @@ export function ItemRow({ item, to }: { item: ItineraryItem; to: string }) {
       <span className="flex min-w-0 items-start justify-between gap-2">
         <span className="flex min-w-0 items-start gap-2 font-medium leading-snug">
           {item.mode && <TravelIcon mode={item.mode} className="mt-0.5 h-4 w-4 shrink-0 text-lilac-ink" />}
-          <span className="min-w-0 break-words">{item.title}</span>
+          <span className={`min-w-0 break-words ${item.cancelled ? "line-through opacity-60" : ""}`}>{item.title}</span>
+          {item.cancelled && <span className="stamp mt-0.5 shrink-0 text-danger">Cancelled</span>}
         </span>
         {/* The timeline dot already carries the type colour, so phones skip the pill. */}
         <span className="hidden shrink-0 sm:inline-flex">
@@ -193,14 +194,22 @@ export function ItemCard({ item, editTo, onDay, memories }: { item: ItineraryIte
       : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.location)}`
     : null;
   return (
-    <article className="tinted relative rounded-2xl p-4" style={{ background: TYPE_TINTS[item.type].bg, color: TYPE_TINTS[item.type].ink }}>
+    <article className={`tinted relative rounded-2xl p-4 ${item.cancelled ? "opacity-85 saturate-50" : ""}`} style={{ background: TYPE_TINTS[item.type].bg, color: TYPE_TINTS[item.type].ink }}>
       <div className="flex items-start gap-3">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-white/80">
           {item.mode ? <TravelIcon mode={item.mode} className="h-[22px] w-[22px]" /> : <TypeIcon type={item.type} />}
         </span>
         <div className="min-w-0 flex-1">
           <p className="font-mono text-xs font-extrabold tracking-wider opacity-80">{timeLabel(item, onDay)}</p>
-          <h3 className="mt-0.5 text-lg font-extrabold leading-snug"><span className="sr-only">{ITINERARY_TYPE_META[item.type].label}: </span>{item.title}</h3>
+          <h3 className={`mt-0.5 text-lg font-extrabold leading-snug ${item.cancelled ? "line-through decoration-2" : ""}`}>
+            <span className="sr-only">{ITINERARY_TYPE_META[item.type].label}: </span>
+            {item.title}
+          </h3>
+          {item.cancelled && (
+            <span className="stamp mt-1 bg-white/80 text-danger">
+              Cancelled{item.expenses?.length ? " · cost kept" : ""}
+            </span>
+          )}
         </div>
       </div>
       {item.mode && (item.fromPlace || item.toPlace) && (

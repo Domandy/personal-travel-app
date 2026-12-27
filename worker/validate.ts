@@ -116,6 +116,7 @@ export function parseItineraryItem(body: unknown, partial: boolean): Partial<Iti
     if (!ITINERARY_TYPES.includes(b.type as ItineraryInput["type"])) throw bad("Unknown type");
     out.type = b.type as ItineraryInput["type"];
   }
+  if ("cancelled" in b) out.cancelled = !!b.cancelled;
   if ("startTime" in b) out.startTime = optionalTime(b.startTime, "Start time");
   if ("endTime" in b) out.endTime = optionalTime(b.endTime, "End time");
   if ("endDay" in b) out.endDay = optionalDate(b.endDay, "End day");
@@ -256,6 +257,24 @@ export function parseExpenses(raw: unknown) {
     const category = EXPENSE_CATEGORY_KEYS.includes(x.category as string) ? (x.category as ExpenseCategory) : "other";
     out.push({ category, label: optionalString(x.label, "Cost label", 80), amountMinor: toMinor(amount, x.currency), currency: x.currency, paid: !!x.paid });
   }
+  return out;
+}
+
+/** Validates one cost, as sent by the Costs screen. Amount and currency go together. */
+export function parseCost(body: unknown, partial: boolean) {
+  if (!body || typeof body !== "object") throw bad("Expected a JSON object");
+  const b = body as Record<string, unknown>;
+  const out: { category?: ExpenseCategory; label?: string | null; amountMinor?: number; currency?: string; paid?: boolean; incurredOn?: string | null } = {};
+  if (!partial || "amount" in b || "currency" in b) {
+    if (b.amount === "" || b.amount == null) throw bad("Enter an amount");
+    const [e] = parseExpenses([b]);
+    out.amountMinor = e.amountMinor;
+    out.currency = e.currency;
+  }
+  if (!partial || "category" in b) out.category = EXPENSE_CATEGORY_KEYS.includes(b.category as string) ? (b.category as ExpenseCategory) : "other";
+  if (!partial || "label" in b) out.label = optionalString(b.label, "Cost label", 80);
+  if (!partial || "paid" in b) out.paid = !!b.paid;
+  if ("incurredOn" in b) out.incurredOn = optionalDate(b.incurredOn, "Date");
   return out;
 }
 

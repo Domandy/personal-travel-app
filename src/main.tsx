@@ -12,6 +12,7 @@ import { Vehicles, VehicleDetail } from "./pages/Vehicles";
 import { TripLayout } from "./pages/trip/TripLayout";
 import { RequirePermission } from "./pages/trip/RequirePermission";
 import { Packing } from "./pages/trip/Packing";
+import { Costs } from "./pages/trip/Costs";
 import { Jobs } from "./pages/trip/Jobs";
 import { Itinerary } from "./pages/trip/Itinerary";
 import { Day } from "./pages/trip/Day";
@@ -47,6 +48,7 @@ const router = createBrowserRouter([
           { path: "itinerary/new", element: <RequirePermission need="itinerary:edit"><ItemEditor /></RequirePermission> },
           { path: "itinerary/:itemId", element: <RequirePermission need="itinerary:edit"><ItemEditor /></RequirePermission> },
           { path: "jobs", element: <RequirePermission need="jobs:view"><Jobs /></RequirePermission> },
+          { path: "costs", element: <RequirePermission need="costs:view"><Costs /></RequirePermission> },
           { path: "packing", element: <RequirePermission need="packing:view"><Packing /></RequirePermission> },
           { path: "memories", element: <RequirePermission need="memories:view"><Memories /></RequirePermission> },
           { path: "people", element: <RequirePermission need="people:view"><People /></RequirePermission> },

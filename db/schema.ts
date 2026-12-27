@@ -133,6 +133,8 @@ export const itineraryItems = sqliteTable(
     url: text("url"),
     confirmation: text("confirmation"),
     notes: text("notes"),
+    /** Called off, but kept on the plan (crossed out) so its cost stays visible. */
+    cancelled: integer("cancelled", { mode: "boolean" }).notNull().default(false),
     createdBy: text("created_by").notNull(),
     ...timestamps,
   },
@@ -237,14 +239,24 @@ export const vehicles = sqliteTable(
 
 export const EXPENSE_CATEGORIES = ["booking", "fuel", "charging", "tolls", "parking", "food", "other"] as const;
 
-/** Costs attached to a plan. A drive can have several fuel or charging stops. */
+/**
+ * A trip's costs. Most belong to a plan (a drive can have several fuel or
+ * charging stops); the rest are "extras" with no plan, like a non-refundable
+ * deposit for a stop that was dropped. Deleting a plan never silently deletes
+ * its costs: they become extras unless the caller asks to delete them too.
+ */
 export const itemExpenses = sqliteTable(
   "item_expenses",
   {
     id: text("id").primaryKey(),
-    itemId: text("item_id")
+    tripId: text("trip_id")
       .notNull()
-      .references(() => itineraryItems.id, { onDelete: "cascade" }),
+      .references(() => trips.id, { onDelete: "cascade" }),
+    /** null = an extra cost that isn't tied to a plan. */
+    itemId: text("item_id").references(() => itineraryItems.id, { onDelete: "set null" }),
+    /** YYYY-MM-DD the money was spent or is due. Optional. */
+    incurredOn: text("incurred_on"),
+    createdBy: text("created_by"),
     category: text("category", { enum: EXPENSE_CATEGORIES }).notNull().default("booking"),
     label: text("label"),
     /** In the currency's minor unit (cents). */
@@ -254,7 +266,7 @@ export const itemExpenses = sqliteTable(
     position: integer("position").notNull().default(0),
     createdAt: text("created_at").notNull().$defaultFn(() => new Date().toISOString()),
   },
-  (t) => [index("item_expenses_item_idx").on(t.itemId)],
+  (t) => [index("item_expenses_item_idx").on(t.itemId), index("item_expenses_trip_idx").on(t.tripId)],
 );
 
 export const MEMORY_KINDS = ["photo", "video", "note"] as const;

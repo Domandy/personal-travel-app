@@ -1,4 +1,4 @@
-import type { ChargerResult, PlaceResult, PlaceSuggestion, RouteResult, ExpenseInput, Vehicle, VehicleSummary, VehicleUse, PackingCategory, PackingItem, PackingList, Job, JobInput, ItineraryInput, ItineraryItem, InviteEmailStatus, Me, Member, Role, TripDetail, TripInput, TripWithRole } from "../../shared/types";
+import type { ChargerResult, Cost, PlaceResult, PlaceSuggestion, RouteResult, ExpenseInput, Vehicle, VehicleSummary, VehicleUse, PackingCategory, PackingItem, PackingList, Job, JobInput, ItineraryInput, ItineraryItem, InviteEmailStatus, Me, Member, Role, TripDetail, TripInput, TripWithRole } from "../../shared/types";
 import type { TripPart } from "../../shared/parts";
 import type { Memory, MemoryKind } from "../../shared/memories";
 import type { TripWeather } from "../../shared/weather";
@@ -7,6 +7,12 @@ export type PartInput = Pick<TripPart, "name" | "startDate" | "endDate" | "color
 
 /** Costs are sent as decimal amounts; the server stores minor units. */
 export type ItemPayload = Partial<ItineraryInput> & { expenses?: ExpenseInput[]; partIds?: string[] };
+
+/** An extra cost: no plan, an amount as a decimal. */
+export interface CostPayload extends Partial<ExpenseInput> {
+  incurredOn?: string | null;
+  partIds?: string[];
+}
 
 export interface MemoryPayload {
   kind?: MemoryKind;
@@ -82,7 +88,13 @@ export const api = {
     request<ItineraryItem>(`/trips/${tripId}/itinerary`, { method: "POST", body: body(input) }),
   updateItem: (tripId: string, itemId: string, input: ItemPayload) =>
     request<ItineraryItem>(`/trips/${tripId}/itinerary/${itemId}`, { method: "PATCH", body: body(input) }),
-  deleteItem: (tripId: string, itemId: string) => request(`/trips/${tripId}/itinerary/${itemId}`, { method: "DELETE" }),
+  /** `costs`: what happens to the plan's costs. "keep" (default) turns them into extras. */
+  deleteItem: (tripId: string, itemId: string, costs: "keep" | "delete" = "keep") =>
+    request(`/trips/${tripId}/itinerary/${itemId}?costs=${costs}`, { method: "DELETE" }),
+  costs: (tripId: string) => request<Cost[]>(`/trips/${tripId}/costs`),
+  addCost: (tripId: string, input: CostPayload) => request<Cost>(`/trips/${tripId}/costs`, { method: "POST", body: body(input) }),
+  updateCost: (tripId: string, costId: string, input: CostPayload) => request<Cost>(`/trips/${tripId}/costs/${costId}`, { method: "PATCH", body: body(input) }),
+  deleteCost: (tripId: string, costId: string) => request(`/trips/${tripId}/costs/${costId}`, { method: "DELETE" }),
 
   jobs: (tripId: string) => request<Job[]>(`/trips/${tripId}/jobs`),
   addJob: (tripId: string, input: Partial<JobInput> & { title: string }) => request<Job>(`/trips/${tripId}/jobs`, { method: "POST", body: body(input) }),

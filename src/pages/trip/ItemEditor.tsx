@@ -12,6 +12,7 @@ import { townOf } from "../../../shared/places";
 import { DetailInput, ModePicker, TravelDetailsFields } from "../../components/TravelFields";
 import { addDays, daysBetween, todayIso } from "../../lib/dates";
 import { ErrorState, Field, FormError, Loading } from "../../components/ui";
+import { expenseTotals } from "../../components/ItineraryItemView";
 import { useItinerary } from "./itineraryQueries";
 import { PartPicker, usePartView } from "./parts";
 
@@ -87,10 +88,23 @@ function ItemForm({ trip, firstDay, existing }: { trip: TripDetail; firstDay: st
     onSuccess: (item) => done(item.day),
   });
   const del = useMutation({
-    mutationFn: () => api.deleteItem(trip.id, existing!.id),
-    onSuccess: () => done(existing!.day),
+    mutationFn: (costs: "keep" | "delete") => api.deleteItem(trip.id, existing!.id, costs),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["costs", trip.id] });
+      done(existing!.day);
+    },
+  });
+  // Calling a plan off keeps it on the itinerary, crossed out, and keeps its costs.
+  const setCancelled = useMutation({
+    mutationFn: (cancelled: boolean) => api.updateItem(trip.id, existing!.id, { cancelled }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["costs", trip.id] });
+      done(existing!.day);
+    },
   });
 
+  const hasCosts = !!existing && existing.expenses.length > 0;
+  const busy = del.isPending || setCancelled.isPending;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const filled = costs.filter((c) => c.amount !== "");
@@ -269,19 +283,45 @@ function ItemForm({ trip, firstDay, existing }: { trip: TripDetail; firstDay: st
           <textarea className="field min-h-24" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={5000} placeholder={isStay ? "Check-in instructions, wifi, gate code…" : "Gate, dress code, who's paying…"} />
         </Field>
 
-        <FormError error={save.error || del.error} />
+        <FormError error={save.error || del.error || setCancelled.error} />
         <button className="btn btn-primary w-full" disabled={save.isPending}>
           {save.isPending ? "Saving…" : existing ? "Save changes" : "Add to itinerary"}
         </button>
         {existing && (
-          <div className="flex justify-center gap-2">
+          <div className="space-y-2">
             {confirmDelete ? (
-              <>
-                <button type="button" className="btn btn-ghost" onClick={() => setConfirmDelete(false)}>Keep it</button>
-                <button type="button" className="btn btn-danger" onClick={() => del.mutate()} disabled={del.isPending}>Delete plan</button>
-              </>
+              <div className="space-y-2 rounded-2xl bg-soft p-3">
+                <p className="text-sm font-bold">{hasCosts ? `This plan has ${expenseTotals(existing.expenses)} of costs. What should happen to them?` : "Remove this plan?"}</p>
+                {hasCosts ? (
+                  <>
+                    {!existing.cancelled && (
+                      <button type="button" className="btn w-full justify-start text-left" onClick={() => setCancelled.mutate(true)} disabled={busy}>
+                        Mark as cancelled, keep the cost
+                      </button>
+                    )}
+                    <button type="button" className="btn w-full justify-start text-left" onClick={() => del.mutate("keep")} disabled={busy}>
+                      Delete the plan, keep the cost as an extra
+                    </button>
+                    <button type="button" className="btn btn-danger w-full justify-start text-left" onClick={() => del.mutate("delete")} disabled={busy}>
+                      Delete the plan and its cost
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className="btn btn-danger w-full" onClick={() => del.mutate("keep")} disabled={busy}>
+                    Delete plan
+                  </button>
+                )}
+                <button type="button" className="btn btn-ghost w-full" onClick={() => setConfirmDelete(false)}>Keep it</button>
+              </div>
             ) : (
-              <button type="button" className="label hover:text-danger" onClick={() => setConfirmDelete(true)}>Delete this plan</button>
+              <div className="flex flex-wrap justify-center gap-x-6 gap-y-1">
+                {existing.cancelled ? (
+                  <button type="button" className="label min-h-11 hover:text-ink" onClick={() => setCancelled.mutate(false)} disabled={busy}>Restore this plan</button>
+                ) : (
+                  <button type="button" className="label min-h-11 hover:text-ink" onClick={() => setCancelled.mutate(true)} disabled={busy}>Mark as cancelled</button>
+                )}
+                <button type="button" className="label min-h-11 hover:text-danger" onClick={() => setConfirmDelete(true)}>Delete this plan</button>
+              </div>
             )}
           </div>
         )}
