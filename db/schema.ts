@@ -115,7 +115,7 @@ export const itineraryItems = sqliteTable(
     day: text("day").notNull(),
     /** HH:MM, 24 hour. Null means "sometime that day". */
     startTime: text("start_time"),
-    /** For things that finish on a later day, like an overnight flight. */
+    /** For things that finish on another day, like an overnight flight. Travel ends are local to the destination, so this can be the day before. */
     endDay: text("end_day"),
     endTime: text("end_time"),
     location: text("location"),

@@ -94,7 +94,9 @@ export function matchPlan(day: string, time: string | null, plans: readonly Matc
     .sort((a, b) => toMinutes(b.startTime!) - toMinutes(a.startTime!));
   for (const p of candidates) {
     const start = toMinutes(p.startTime!);
-    const end = p.endDay && p.endDay > day ? 24 * 60 : p.endTime ? toMinutes(p.endTime) + 30 : start + 4 * 60;
+    // A flight can land "before" it leaves, in local times; that end says nothing about this clock.
+    const endsBefore = (p.endDay && p.endDay < day) || (p.endTime && toMinutes(p.endTime) < start);
+    const end = p.endDay && p.endDay > day ? 24 * 60 : p.endTime && !endsBefore ? toMinutes(p.endTime) + 30 : start + 4 * 60;
     if (t <= end) return p.id;
     // The latest plan that started has finished; earlier ones finished too unless they overlap, so keep looking.
   }

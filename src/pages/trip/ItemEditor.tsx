@@ -135,6 +135,8 @@ function ItemForm({ trip, firstDay, existing }: { trip: TripDetail; firstDay: st
     });
   };
   const planEnd = isStay ? checkOut : showEndDay && endDay ? endDay : day;
+  // Travel times are local at each end, so arriving "earlier" can be right. Say so, in case it's really overnight.
+  const arrivesEarlier = isTravel && planEnd === day && !!startTime && !!endTime && endTime < startTime;
   const byDate = trip.parts.filter((p) => overlapsPart(day, planEnd, p));
 
   return (
@@ -227,20 +229,25 @@ function ItemForm({ trip, firstDay, existing }: { trip: TripDetail; firstDay: st
             <input type="date" className="field font-mono" value={day} onChange={(e) => setDay(e.target.value)} required />
           </Field>
           <div className="grid grid-cols-2 gap-2">
-            <Field label={isTravel ? "Depart" : "Start"}>
+            <Field label={isTravel ? "Depart (local time)" : "Start"}>
               <input type="time" className="field min-w-0 font-mono" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
             </Field>
-            <Field label={isTravel ? "Arrive" : "End"}>
+            <Field label={isTravel ? "Arrive (local time)" : "End"}>
               <input type="time" className="field min-w-0 font-mono" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
             </Field>
           </div>
+          {arrivesEarlier && (
+            <p role="status" className="-mt-2 text-sm text-muted">
+              Arrives earlier than it leaves, which is fine across time zones. If it arrives on another day, set that below.
+            </p>
+          )}
           {showEndDay ? (
-            <Field label="Finishes on" hint="For overnight flights, trains and the like.">
-              <input type="date" className="field font-mono" value={endDay} min={day} onChange={(e) => setEndDay(e.target.value)} />
+            <Field label={isTravel ? "Arrives on" : "Finishes on"} hint={isTravel ? "The local date where you arrive." : undefined}>
+              <input type="date" className="field font-mono" value={endDay} min={isTravel ? addDays(day, -1) : day} onChange={(e) => setEndDay(e.target.value)} />
             </Field>
           ) : (
             <button type="button" className="label -mt-2 hover:text-ink" onClick={() => setShowEndDay(true)}>
-              + Finishes on a later day
+              {isTravel ? "+ Arrives on a different day" : "+ Finishes on a later day"}
             </button>
           )}
 

@@ -92,3 +92,22 @@ describe("packing items", () => {
     expect(parsePackingItem({ toBuy: false }, true)).toEqual({ toBuy: false });
   });
 });
+
+import { checkItemOrder } from "../worker/validate";
+
+describe("plan times", () => {
+  const at = (type: "travel" | "activity", startTime: string, endTime: string, endDay: string | null = null) => () =>
+    checkItemOrder({ type, day: "2027-03-01", startTime, endDay, endTime });
+
+  it("lets travel arrive earlier in local time, even the day before", () => {
+    expect(at("travel", "11:10", "09:30")).not.toThrow(); // Sydney to Las Vegas
+    expect(at("travel", "00:30", "09:45", "2027-02-28")).not.toThrow(); // Auckland to Honolulu
+    expect(at("travel", "22:00", "06:00", "2027-03-02")).not.toThrow();
+    expect(at("travel", "10:00", "09:00", "2027-02-27")).toThrow(/more than a day/);
+  });
+
+  it("still catches other plans ending before they start", () => {
+    expect(at("activity", "11:10", "09:30")).toThrow(/End time is before/);
+    expect(at("activity", "11:10", "12:00", "2027-02-28")).toThrow(/finish before/);
+  });
+});

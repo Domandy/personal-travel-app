@@ -143,9 +143,18 @@ export function parseItineraryItem(body: unknown, partial: boolean): Partial<Iti
   return out;
 }
 
-/** End must not be before start once both are known. */
-export function checkItemOrder(i: { day: string; startTime: string | null; endDay: string | null; endTime: string | null }) {
+/**
+ * End must not be before start once both are known. Travel is the exception: each
+ * end is in its own local time, so a flight can land at an earlier time than it
+ * took off, or even the day before across the date line (Auckland to Honolulu).
+ */
+export function checkItemOrder(i: { type: ItineraryInput["type"]; day: string; startTime: string | null; endDay: string | null; endTime: string | null }) {
   const endDay = i.endDay ?? i.day;
+  if (i.type === "travel") {
+    const dayBefore = new Date(Date.parse(`${i.day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    if (endDay < dayBefore) throw bad("It can't arrive more than a day before it leaves");
+    return;
+  }
   if (endDay < i.day) throw bad("It can't finish before it starts");
   if (endDay === i.day && i.startTime && i.endTime && i.endTime < i.startTime) {
     throw bad("End time is before the start time. For overnight plans, set an end day.");
