@@ -88,7 +88,7 @@ export const itineraryRoutes = new Hono<AppEnv>()
     const access = await tripAccess(db, tripId, email, "participant");
     const body = await c.req.json<Record<string, unknown>>();
     const input = parseItineraryItem(body, false);
-    checkItemOrder({ day: input.day!, startTime: input.startTime ?? null, endDay: input.endDay ?? null, endTime: input.endTime ?? null });
+    checkItemOrder({ type: input.type ?? "activity", day: input.day!, startTime: input.startTime ?? null, endDay: input.endDay ?? null, endTime: input.endTime ?? null });
     const partIds = parsePartIds(body.partIds, access.allParts.map((p) => p.id));
     checkTagsInScope(partIds, access.scope);
     if (!canSeePlan(access, { day: input.day!, endDay: input.endDay ?? null, partIds })) throw notVisible();

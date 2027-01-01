@@ -43,6 +43,11 @@ describe("matching photos to plans", () => {
     expect(matchPlan("2026-12-23", null, plans)).toBeNull();
     expect(matchPlan("2026-12-24", "09:30", plans)).toBe("tomorrow");
   });
+  it("treats a flight landing earlier in local time as having no known end", () => {
+    const vegas = [plan("vegas", "11:10", { type: "travel", endTime: "09:30" })];
+    expect(matchPlan("2026-12-23", "12:00", vegas)).toBe("vegas");
+    expect(matchPlan("2026-12-23", "15:30", vegas)).toBeNull();
+  });
   it("finds an earlier long plan when a later short one has finished", () => {
     const overlap = [plan("hike", "08:00", { endTime: "16:00" }), plan("coffee", "09:00", { endTime: "09:20" })];
     expect(matchPlan("2026-12-23", "11:00", overlap)).toBe("hike");
