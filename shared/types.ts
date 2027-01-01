@@ -1,5 +1,6 @@
 import type { TravelDetails, TravelMode } from "./travel";
 import type { PartScope, TripPart } from "./parts";
+import type { PlanDocument } from "./documents";
 import type { Permission } from "./permissions";
 
 export type Role = "owner" | "participant" | "follower";
@@ -113,6 +114,8 @@ export interface ItineraryItem {
   /** Present when details.vehicleId points at a known vehicle. */
   vehicle?: VehicleSummary | null;
   expenses: Expense[];
+  /** Booking PDFs, tickets and the like, oldest first. */
+  documents: PlanDocument[];
   /** Called off but kept on the plan, crossed out. */
   cancelled: boolean;
   /** Parts this plan is tagged with. Empty means it goes by its dates. */

@@ -1,12 +1,13 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ITINERARY_TYPE_META, canEdit, type ItineraryItem, type ItineraryType, type TripDetail } from "../../../shared/types";
 import { overlapsPart } from "../../../shared/parts";
-import { api, type ItemPayload } from "../../lib/api";
+import { api, uploadDocument, type ItemPayload } from "../../lib/api";
 import { STAY_FIELDS, TRAVEL_MODES, type TravelDetails, type TravelMode } from "../../../shared/travel";
 import { fromMinor, minorUnits } from "../../../shared/money";
 import { CostsEditor, type CostRow } from "../../components/CostsEditor";
+import { DocumentsEditor, documentRows } from "../../components/DocumentsEditor";
 import { PlaceInput, type PlaceValue } from "../../components/PlaceInput";
 import { townOf } from "../../../shared/places";
 import { DetailInput, ModePicker, TravelDetailsFields } from "../../components/TravelFields";
@@ -68,6 +69,10 @@ function ItemForm({ trip, firstDay, existing }: { trip: TripDetail; firstDay: st
       paid: e.paid,
     })),
   );
+  const [documents, setDocuments] = useState(() => documentRows(existing?.documents ?? []));
+  const [progress, setProgress] = useState<string | null>(null);
+  // Set once the plan itself is saved, so retrying a failed upload doesn't add the plan twice.
+  const savedItem = useRef(existing);
   const isTravel = type === "travel";
   const isStay = type === "stay";
   const checkOut = endDay && endDay > day ? endDay : addDays(day, 1);
@@ -82,10 +87,42 @@ function ItemForm({ trip, firstDay, existing }: { trip: TripDetail; firstDay: st
     qc.invalidateQueries({ queryKey: ["itinerary", trip.id] });
     navigate(`/trips/${trip.id}/day/${d}`, { replace: true });
   };
+  /** Brings the plan's documents in line with the form. Safe to run again after a failure. */
+  async function saveDocuments(item: ItineraryItem) {
+    for (const d of item.documents) {
+      const row = documents.find((r) => r.saved?.id === d.id);
+      if (!row) await api.deleteDocument(d);
+      else if (row.name.trim() !== d.name) await api.renameDocument(d, row.name);
+    }
+    const waiting = documents.filter((r) => !r.saved);
+    const failed: string[] = [];
+    let reason = "";
+    for (const [i, row] of waiting.entries()) {
+      const label = `Uploading ${waiting.length > 1 ? `${i + 1} of ${waiting.length}` : "document"}`;
+      setProgress(`${label}…`);
+      try {
+        const saved = await uploadDocument(trip.id, item.id, row.name, row.file!, (f) => setProgress(`${label} · ${Math.round(f * 100)}%`));
+        setDocuments((rows) => rows.map((r) => (r.key === row.key ? { ...r, saved } : r)));
+      } catch (e) {
+        failed.push(row.name);
+        reason = (e as Error).message;
+      }
+    }
+    if (failed.length) throw new Error(`The plan is saved, but ${failed.join(" and ")} didn't upload. ${reason.replace(/\.?$/, ".")} Save again to retry.`);
+  }
   const save = useMutation({
-    mutationFn: (input: ItemPayload) =>
-      existing ? api.updateItem(trip.id, existing.id, input) : api.addItem(trip.id, input),
+    mutationFn: async (input: ItemPayload) => {
+      const before = savedItem.current;
+      const item = before ? await api.updateItem(trip.id, before.id, input) : await api.addItem(trip.id, input);
+      savedItem.current = item;
+      await saveDocuments(item);
+      return item;
+    },
     onSuccess: (item) => done(item.day),
+    onError: () => {
+      if (savedItem.current !== existing) qc.invalidateQueries({ queryKey: ["itinerary", trip.id] });
+    },
+    onSettled: () => setProgress(null),
   });
   const del = useMutation({
     mutationFn: (costs: "keep" | "delete") => api.deleteItem(trip.id, existing!.id, costs),
@@ -273,6 +310,7 @@ function ItemForm({ trip, firstDay, existing }: { trip: TripDetail; firstDay: st
           mode={isTravel ? mode : null}
           powertrain={(details.powertrain as string) ?? vehiclePowertrain ?? null}
         />
+        <DocumentsEditor rows={documents} setRows={setDocuments} disabled={save.isPending} />
         {trip.parts.length > 0 && (
           <div className="space-y-2">
             <p className="label">Part of the trip</p>
@@ -292,13 +330,16 @@ function ItemForm({ trip, firstDay, existing }: { trip: TripDetail; firstDay: st
 
         <FormError error={save.error || del.error || setCancelled.error} />
         <button className="btn btn-primary w-full" disabled={save.isPending}>
-          {save.isPending ? "Saving…" : existing ? "Save changes" : "Add to itinerary"}
+          {save.isPending ? (progress ?? "Saving…") : existing ? "Save changes" : "Add to itinerary"}
         </button>
         {existing && (
           <div className="space-y-2">
             {confirmDelete ? (
               <div className="space-y-2 rounded-2xl bg-soft p-3">
                 <p className="text-sm font-bold">{hasCosts ? `This plan has ${expenseTotals(existing.expenses)} of costs. What should happen to them?` : "Remove this plan?"}</p>
+                {existing.documents.length > 0 && (
+                  <p className="text-sm">Deleting the plan also deletes its {existing.documents.length === 1 ? "document" : `${existing.documents.length} documents`}.</p>
+                )}
                 {hasCosts ? (
                   <>
                     {!existing.cancelled && (

@@ -1,4 +1,5 @@
 import { sqliteTable, text, integer, real, primaryKey, index } from "drizzle-orm/sqlite-core";
+import type { DocumentType } from "../shared/documents";
 
 const timestamps = {
   createdAt: text("created_at").notNull().$defaultFn(() => new Date().toISOString()),
@@ -139,6 +140,30 @@ export const itineraryItems = sqliteTable(
     ...timestamps,
   },
   (t) => [index("itinerary_trip_day_idx").on(t.tripId, t.day)],
+);
+
+/**
+ * A booking PDF, ticket or similar on a plan. Files live in R2 under
+ * trips/<tripId>/documents/<id>. Deleting the plan deletes them.
+ */
+export const itineraryDocuments = sqliteTable(
+  "itinerary_documents",
+  {
+    id: text("id").primaryKey(),
+    tripId: text("trip_id")
+      .notNull()
+      .references(() => trips.id, { onDelete: "cascade" }),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => itineraryItems.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** One of DOCUMENT_TYPES in shared/documents.ts, worked out from the file itself. */
+    contentType: text("content_type").$type<DocumentType>().notNull(),
+    bytes: integer("bytes").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: text("created_at").notNull().$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [index("itinerary_documents_trip_idx").on(t.tripId), index("itinerary_documents_item_idx").on(t.itemId)],
 );
 
 /**

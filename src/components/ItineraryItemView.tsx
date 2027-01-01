@@ -5,6 +5,7 @@ import { daysBetween, formatDay, formatTime } from "../lib/dates";
 import { POWERTRAIN_LABELS, STAY_FIELDS, TRAVEL_MODES, activeFields, routeUrl, type DetailField } from "../../shared/travel";
 import { formatMoney } from "../../shared/money";
 import { TravelIcon } from "./TravelIcon";
+import { DocumentList } from "./DocumentList";
 import { useMapsStatus } from "./PlaceInput";
 
 const RouteMap = lazy(() => import("./RouteMap"));
@@ -281,6 +282,7 @@ export function ItemCard({ item, editTo, onDay, memories }: { item: ItineraryIte
           <p className="whitespace-pre-wrap text-[0.95rem]">{item.notes}</p>
         </div>
       )}
+      <DocumentList documents={item.documents ?? []} />
       {memories}
       <CostList expenses={item.expenses ?? []} />
       {(item.confirmation || item.url || editTo || mappable || (item.mode && item.fromPlace && item.toPlace)) && (

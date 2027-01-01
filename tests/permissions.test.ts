@@ -32,9 +32,10 @@ describe("permissions", () => {
       vehicle: null,
       createdBy: "dom@example.com",
       expenses: [{ amountMinor: 50000, paid: true }],
+      documents: [{ id: "d1", name: "E-ticket" }],
     };
     const seen = redactPlan(plan, permissionsFor("follower", off));
-    expect(seen).toMatchObject({ title: "Flight to Rome", day: "2027-01-02", details: null, url: null, confirmation: null, notes: null, createdBy: "", expenses: [] });
+    expect(seen).toMatchObject({ title: "Flight to Rome", day: "2027-01-02", details: null, url: null, confirmation: null, notes: null, createdBy: "", expenses: [], documents: [] });
     expect(redactPlan(plan, permissionsFor("participant", off))).toBe(plan);
   });
 });

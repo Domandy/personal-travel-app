@@ -2,6 +2,7 @@ import { HTTPException } from "hono/http-exception";
 import { isTripColor } from "../shared/palette";
 import { isScene } from "../shared/scenes";
 import { cleanDetails, cleanStayDetails, isTravelMode, type TravelMode } from "../shared/travel";
+import { MAX_DOCUMENT_NAME } from "../shared/documents";
 import { isCurrency, toMinor } from "../shared/money";
 import type { ExpenseCategory } from "../shared/types";
 import type { ItineraryInput, Role, TripInput } from "../shared/types";
@@ -159,6 +160,13 @@ export function checkItemOrder(i: { type: ItineraryInput["type"]; day: string; s
   if (endDay === i.day && i.startTime && i.endTime && i.endTime < i.startTime) {
     throw bad("End time is before the start time. For overnight plans, set an end day.");
   }
+}
+
+/** What a document is called, e.g. "Boarding pass". */
+export function parseDocumentName(v: unknown): string {
+  const name = optionalString(v, "Document name", MAX_DOCUMENT_NAME);
+  if (!name) throw bad("Name the document");
+  return name;
 }
 
 /** A category name: trimmed, single-spaced, 1 to 40 characters. */

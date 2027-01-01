@@ -9,6 +9,7 @@ import { tripRoutes } from "./routes/trips";
 import { memberRoutes } from "./routes/members";
 import { costRoutes } from "./routes/costs";
 import { itineraryRoutes } from "./routes/itinerary";
+import { documentRoutes } from "./routes/documents";
 import { packingRoutes } from "./routes/packing";
 import { jobRoutes } from "./routes/jobs";
 import { vehicleRoutes } from "./routes/vehicles";
@@ -41,6 +42,7 @@ const api = new Hono<AppEnv>()
   .route("/trips", tripRoutes)
   .route("/trips", memberRoutes)
   .route("/trips", itineraryRoutes)
+  .route("/trips", documentRoutes)
   .route("/trips", packingRoutes)
   .route("/trips", jobRoutes)
   .route("/trips", costRoutes)
