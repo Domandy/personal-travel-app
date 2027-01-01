@@ -4,7 +4,7 @@ A personal travel planner: trips, itineraries, packing lists, and the people com
 
 - **Owners** (you and your partner) create trips and invite people.
 - **Participants** can edit a trip and get their own packing list.
-- **Followers** see the itinerary overview only (no costs, bookings, notes, jobs, packing or people). Owners can also let them see memories.
+- **Followers** see the itinerary overview only (no costs, bookings, documents, notes, jobs, packing or people). Owners can also let them see memories.
 
 Feature backlog lives in [GitHub issues](https://github.com/Domandy/personal-travel-app/issues).
 
@@ -16,7 +16,7 @@ Feature backlog lives in [GitHub issues](https://github.com/Domandy/personal-tra
 | Styling | Tailwind CSS v4 with a small retro design system in `src/styles.css` |
 | API | Hono on a Cloudflare Worker (same Worker serves the app) |
 | Database | Cloudflare D1 with Drizzle ORM and SQL migrations |
-| Photos | Cloudflare R2 (`personal-travel-app-media-uat` / `personal-travel-app-media`), served through the Worker so trip access rules apply |
+| Photos and documents | Cloudflare R2 (`personal-travel-app-media-uat` / `personal-travel-app-media`), served through the Worker so trip access rules apply |
 | Sign-in | Cloudflare Access with email one-time codes; the app decides access per trip |
 | Hosting | Cloudflare Workers, `uat` and `production` environments |
 

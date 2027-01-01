@@ -1,12 +1,13 @@
 import { Hono } from "hono";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { itemExpenses, itineraryItems, tripMembers, vehicles } from "../../db/schema";
+import { itemExpenses, itineraryDocuments, itineraryItems, tripMembers, vehicles } from "../../db/schema";
 import { getDb, type DB } from "../db";
 import { checkItemOrder, parseExpenses, parseItineraryItem, parsePartIds, resolveTravel } from "../validate";
 import { checkTagsInScope, setTags, tagsFor, tripAccess, type TripAccess } from "../parts";
 import { mergeTags, planInParts } from "../../shared/parts";
 import type { AppEnv } from "../env";
+import { deletePlanFiles, toDocument } from "./documents";
 import { redactPlan } from "../../shared/permissions";
 
 type Item = typeof itineraryItems.$inferSelect;
@@ -41,7 +42,7 @@ function canSeePlan(access: TripAccess, plan: { day: string; endDay: string | nu
 
 const notVisible = () => new HTTPException(403, { message: "That plan would be outside the parts of the trip you're on" });
 
-/** Adds vehicle names, costs and parts to plans. */
+/** Adds vehicle names, costs, documents and parts to plans. */
 async function withVehicles(db: DB, items: Item[], tags?: Map<string, string[]>) {
   const ids = [...new Set(items.map((i) => i.details?.vehicleId).filter((v): v is string => typeof v === "string"))];
   const found = ids.length
@@ -56,12 +57,17 @@ async function withVehicles(db: DB, items: Item[], tags?: Map<string, string[]>)
   const costs = itemIds.length
     ? await db.select().from(itemExpenses).where(inArray(itemExpenses.itemId, itemIds)).orderBy(asc(itemExpenses.position)).all()
     : [];
+  // By trip rather than by plan: D1 limits how many ids a query can carry.
+  const docs = items.length
+    ? await db.select().from(itineraryDocuments).where(eq(itineraryDocuments.tripId, items[0].tripId)).orderBy(asc(itineraryDocuments.createdAt)).all()
+    : [];
   const partTags = tags ?? (items.length ? await tagsFor(db, items[0].tripId, "itinerary", items.map((i) => i.id)) : new Map<string, string[]>());
   return items.map((i) => ({
     ...i,
     partIds: partTags.get(i.id) ?? [],
     vehicle: byId.get(i.details?.vehicleId as string) ?? null,
     expenses: costs.filter((c) => c.itemId === i.id),
+    documents: docs.filter((d) => d.itemId === i.id).map(toDocument),
   }));
 }
 
@@ -172,6 +178,7 @@ export const itineraryRoutes = new Hono<AppEnv>()
         if (tags.length) await setTags(db, tripId, "cost", e.id, tags);
       }
     }
+    await deletePlanFiles(c.env, db, itemId);
     await setTags(db, tripId, "itinerary", itemId, []);
     await db.delete(itineraryItems).where(eq(itineraryItems.id, itemId));
     return c.json({ ok: true });

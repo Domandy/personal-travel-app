@@ -7,7 +7,7 @@ import type { Role } from "./types";
 export type Permission =
   /** The itinerary overview: what, when and where. */
   | "itinerary:view"
-  /** Plan details: travel details, confirmations, links, notes, vehicles; and the trip's notes. */
+  /** Plan details: travel details, confirmations, links, documents, notes, vehicles; and the trip's notes. */
   | "itinerary:details"
   /** Costs and whether they're paid. */
   | "costs:view"
@@ -62,10 +62,10 @@ export function permissionsFor(role: Role, sharing: FollowerSharing): Permission
 export const can = (who: { permissions: readonly Permission[] }, p: Permission) => who.permissions.includes(p);
 
 /** Strips what the viewer may not see from a plan. Followers get the overview only: what, when and where. */
-export function redactPlan<T extends { expenses: unknown[] }>(plan: T, permissions: readonly Permission[]): T {
+export function redactPlan<T extends { expenses: unknown[]; documents: unknown[] }>(plan: T, permissions: readonly Permission[]): T {
   let out = plan;
   if (!permissions.includes("itinerary:details")) {
-    out = { ...out, details: null, url: null, confirmation: null, notes: null, vehicle: null, createdBy: "" };
+    out = { ...out, details: null, url: null, confirmation: null, notes: null, documents: [], vehicle: null, createdBy: "" };
   }
   if (!permissions.includes("costs:view")) out = { ...out, expenses: [] };
   return out;

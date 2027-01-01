@@ -1,6 +1,7 @@
 import type { ChargerResult, Cost, PlaceResult, PlaceSuggestion, RouteResult, ExpenseInput, Vehicle, VehicleSummary, VehicleUse, PackingCategory, PackingItem, PackingList, Job, JobInput, ItineraryInput, ItineraryItem, InviteEmailStatus, Me, Member, Role, TripDetail, TripInput, TripWithRole } from "../../shared/types";
 import type { TripPart } from "../../shared/parts";
 import type { Memory, MemoryKind } from "../../shared/memories";
+import type { PlanDocument } from "../../shared/documents";
 import type { TripWeather } from "../../shared/weather";
 
 export type PartInput = Pick<TripPart, "name" | "startDate" | "endDate" | "color">;
@@ -91,6 +92,9 @@ export const api = {
   /** `costs`: what happens to the plan's costs. "keep" (default) turns them into extras. */
   deleteItem: (tripId: string, itemId: string, costs: "keep" | "delete" = "keep") =>
     request(`/trips/${tripId}/itinerary/${itemId}?costs=${costs}`, { method: "DELETE" }),
+  renameDocument: (d: PlanDocument, name: string) =>
+    request<PlanDocument>(`/trips/${d.tripId}/itinerary/${d.itemId}/documents/${d.id}`, { method: "PATCH", body: body({ name }) }),
+  deleteDocument: (d: PlanDocument) => request(`/trips/${d.tripId}/itinerary/${d.itemId}/documents/${d.id}`, { method: "DELETE" }),
   costs: (tripId: string) => request<Cost[]>(`/trips/${tripId}/costs`),
   addCost: (tripId: string, input: CostPayload) => request<Cost>(`/trips/${tripId}/costs`, { method: "POST", body: body(input) }),
   updateCost: (tripId: string, costId: string, input: CostPayload) => request<Cost>(`/trips/${tripId}/costs/${costId}`, { method: "PATCH", body: body(input) }),
@@ -145,28 +149,34 @@ export const api = {
 /** Where a memory's picture is served from. */
 export const memoryUrl = (m: Pick<Memory, "tripId" | "id">, which: "full" | "thumb") => `/api/trips/${m.tripId}/memories/${m.id}/${which}`;
 
-/** Sends a memory's file. Uses XHR because fetch can't report upload progress. */
-export function uploadMemoryFile(
-  m: Pick<Memory, "tripId" | "id">,
-  which: "file" | "thumb",
-  blob: Blob,
-  onProgress?: (fraction: number) => void,
-): Promise<void> {
+/** Where a plan's document is served from. */
+export const documentUrl = (d: Pick<PlanDocument, "tripId" | "itemId" | "id">) => `/api/trips/${d.tripId}/itinerary/${d.itemId}/documents/${d.id}/file`;
+
+/** Adds a document to a plan. */
+export const uploadDocument = (tripId: string, itemId: string, name: string, file: File, onProgress?: (fraction: number) => void) =>
+  sendFile<PlanDocument>("POST", `/api/trips/${tripId}/itinerary/${itemId}/documents?name=${encodeURIComponent(name)}`, file, onProgress);
+
+/** Sends a memory's file. */
+export const uploadMemoryFile = (m: Pick<Memory, "tripId" | "id">, which: "file" | "thumb", blob: Blob, onProgress?: (fraction: number) => void) =>
+  sendFile<{ ok: true }>("PUT", `/api/trips/${m.tripId}/memories/${m.id}/${which}`, blob, onProgress);
+
+/** Uses XHR because fetch can't report upload progress. */
+function sendFile<T>(method: "POST" | "PUT", url: string, blob: Blob, onProgress?: (fraction: number) => void): Promise<T> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("PUT", `/api/trips/${m.tripId}/memories/${m.id}/${which}`);
+    xhr.open(method, url);
     xhr.setRequestHeader("content-type", blob.type || "application/octet-stream");
     xhr.withCredentials = true;
     if (onProgress) xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
     xhr.onload = () => {
-      if (xhr.status < 300) return resolve();
-      let msg = `Upload failed (${xhr.status})`;
+      let data: unknown = null;
       try {
-        msg = (JSON.parse(xhr.responseText) as { error?: string }).error ?? msg;
+        data = JSON.parse(xhr.responseText);
       } catch {
         /* not JSON */
       }
-      reject(new ApiError(xhr.status, msg));
+      if (xhr.status < 300 && data) return resolve(data as T);
+      reject(new ApiError(xhr.status, (data as { error?: string } | null)?.error ?? `Upload failed (${xhr.status})`));
     };
     xhr.onerror = () => reject(new ApiError(0, "Upload failed. Check your connection and try again."));
     xhr.send(blob);

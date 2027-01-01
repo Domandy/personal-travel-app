@@ -16,8 +16,8 @@ const MAX_THUMB_BYTES = 2 * 1024 * 1024;
 const key = (m: Pick<Row, "tripId" | "id">, which: "full" | "thumb") => `trips/${m.tripId}/${m.id}/${which}`;
 const notFound = () => new HTTPException(404, { message: "Memory not found" });
 
-function media(env: Env): R2Bucket {
-  if (!env.MEDIA) throw new HTTPException(503, { message: "Photo storage isn't set up yet" });
+export function media(env: Env): R2Bucket {
+  if (!env.MEDIA) throw new HTTPException(503, { message: "File storage isn't set up yet" });
   return env.MEDIA;
 }
 
@@ -81,7 +81,7 @@ async function checkPlan(db: DB, access: TripAccess, tripId: string, itemId: str
 }
 
 /** Streams a stored file, honouring Range requests so videos can seek (Safari needs this). */
-async function serve(env: Env, req: Request, objectKey: string) {
+export async function serve(env: Env, req: Request, objectKey: string) {
   const bucket = media(env);
   const range = req.headers.get("range");
   const obj = await bucket.get(objectKey, range ? { range: req.headers } : undefined);
@@ -103,7 +103,7 @@ async function serve(env: Env, req: Request, objectKey: string) {
   return new Response((obj as R2ObjectBody).body, { headers });
 }
 
-function declaredLength(req: Request, max: number): number {
+export function declaredLength(req: Request, max: number): number {
   const n = Number(req.headers.get("content-length"));
   if (!n || !Number.isFinite(n)) throw new HTTPException(411, { message: "Missing file size" });
   if (n > max) throw new HTTPException(413, { message: `That file is too big (max ${Math.round(max / 1024 / 1024)} MB)` });

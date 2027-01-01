@@ -1,7 +1,7 @@
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
-  /** Photos and videos (R2). Optional so the app still runs before a bucket exists. */
+  /** Photos, videos and plan documents (R2). Optional so the app still runs before a bucket exists. */
   MEDIA?: R2Bucket;
   APP_ENV: "development" | "uat" | "production";
   /** Canonical hostname, e.g. holiyays.app. Requests on any other host redirect here. Empty locally. */
