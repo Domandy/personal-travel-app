@@ -101,6 +101,21 @@ export function matchPlan(day: string, time: string | null, plans: readonly Matc
   return null;
 }
 
+/** Whether a plan is on a day, including stays and trips that run through it. */
+export const planOnDay = (p: { day: string; endDay: string | null }, day: string) => p.day === day || (!!p.endDay && p.day < day && p.endDay >= day);
+
+/**
+ * True when a memory's time is really when it was uploaded. Files that carry
+ * no date of their own are filed under "now" (see takenAt in src/lib/media.ts),
+ * so that time means nothing once they move to the day they belong on.
+ */
+export function timeIsUpload(m: Pick<Memory, "day" | "takenTime" | "createdAt">, timeZone: string | null): boolean {
+  if (!m.takenTime) return false;
+  const added = localDayTime(Date.parse(m.createdAt), timeZone);
+  const gap = toMinutes(added.time) - toMinutes(m.takenTime);
+  return added.day === m.day && gap >= 0 && gap <= 60;
+}
+
 /** Local day and HH:MM of an instant in a time zone (the trip's, or the device's when unknown). */
 export function localDayTime(epochMs: number, timeZone?: string | null): { day: string; time: string } {
   const f = new Intl.DateTimeFormat("en-CA", {

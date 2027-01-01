@@ -1,12 +1,12 @@
 import { Hono } from "hono";
 import { and, asc, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { itineraryItems, memories } from "../../db/schema";
+import { itineraryItems, memories, trips } from "../../db/schema";
 import { getDb, type DB } from "../db";
 import { checkTagsInScope, clearTags, setTags, tagsFor, tripAccess, type TripAccess } from "../parts";
 import { parseMemory, parsePartIds } from "../validate";
 import { mergeTags, planInParts } from "../../shared/parts";
-import { MAX_UPLOAD_BYTES, memoryInParts, type Memory } from "../../shared/memories";
+import { MAX_UPLOAD_BYTES, memoryInParts, planOnDay, timeIsUpload, type Memory } from "../../shared/memories";
 import type { AppEnv, Env } from "../env";
 
 type Row = typeof memories.$inferSelect;
@@ -211,7 +211,7 @@ export const memoryRoutes = new Hono<AppEnv>()
     const db = getDb(c.env);
     const { tripId, memoryId } = c.req.param();
     const access = await tripAccess(db, tripId, c.get("email"), "participant");
-    const { row, partIds: oldTags } = await loadVisible(db, access, tripId, memoryId);
+    const { row, partIds: oldTags, plan: oldPlan } = await loadVisible(db, access, tripId, memoryId);
     const body = await c.req.json<Record<string, unknown>>();
     const input = parseMemory(body, true, row.kind);
     let partIds = oldTags;
@@ -219,6 +219,14 @@ export const memoryRoutes = new Hono<AppEnv>()
       const requested = parsePartIds(body.partIds, access.allParts.map((p) => p.id));
       checkTagsInScope(requested, access.scope);
       partIds = mergeTags(oldTags, requested, access.scope);
+    }
+    if (input.day && input.day !== row.day) {
+      // Moving day leaves behind a plan that isn't on the new day, and a time that was only ever the upload time.
+      if (!("itemId" in input) && oldPlan && !planOnDay(oldPlan, input.day)) input.itemId = null;
+      if (!("takenTime" in input) && row.kind !== "note") {
+        const trip = await db.select({ timeZone: trips.timeZone }).from(trips).where(eq(trips.id, tripId)).get();
+        if (timeIsUpload(row, trip?.timeZone ?? null)) input.takenTime = null;
+      }
     }
     const itemId = "itemId" in input ? input.itemId : row.itemId;
     const plan = await checkPlan(db, access, tripId, itemId);

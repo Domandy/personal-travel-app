@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exifDateTime, localDayTime, matchPlan, memoryFilters, memoryInParts, type MatchablePlan } from "../shared/memories";
+import { exifDateTime, localDayTime, matchPlan, memoryFilters, memoryInParts, planOnDay, timeIsUpload, type MatchablePlan } from "../shared/memories";
 import type { TripPart } from "../shared/parts";
 import { parseMemory } from "../worker/validate";
 
@@ -96,6 +96,24 @@ describe("reading when a photo was taken", () => {
   it("converts file times into the trip's time zone", () => {
     // 2026-12-22 19:00 UTC is 6am on the 23rd in Hobart (UTC+11).
     expect(localDayTime(Date.UTC(2026, 11, 22, 19, 0), "Australia/Hobart")).toEqual({ day: "2026-12-23", time: "06:00" });
+  });
+});
+
+describe("moving a memory to another day", () => {
+  it("knows which plans are on a day", () => {
+    const stay = { day: "2026-12-23", endDay: "2026-12-26" };
+    expect(planOnDay(stay, "2026-12-23")).toBe(true);
+    expect(planOnDay(stay, "2026-12-26")).toBe(true);
+    expect(planOnDay(stay, "2026-12-27")).toBe(false);
+    expect(planOnDay({ day: "2026-12-23", endDay: null }, "2026-12-24")).toBe(false);
+  });
+  it("spots a time that is really the upload time", () => {
+    // 03:58 UTC is 14:58 in Sydney (UTC+11).
+    const m = { day: "2027-01-01", takenTime: "14:56", createdAt: "2027-01-01T03:58:00.000Z" };
+    expect(timeIsUpload(m, "Australia/Sydney")).toBe(true);
+    expect(timeIsUpload({ ...m, takenTime: "10:57" }, "Australia/Sydney")).toBe(false);
+    expect(timeIsUpload({ ...m, day: "2026-12-25" }, "Australia/Sydney")).toBe(false);
+    expect(timeIsUpload({ ...m, takenTime: null }, "Australia/Sydney")).toBe(false);
   });
 });
 
