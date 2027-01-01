@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import type { Memory } from "../../../shared/memories";
+import { planOnDay, type Memory } from "../../../shared/memories";
 import type { ItineraryItem, TripDetail } from "../../../shared/types";
 import { api, memoryUrl } from "../../lib/api";
 import { dayNumber, formatDayMonth, formatTime, formatWeekday } from "../../lib/dates";
+import { PlanSelect } from "../../components/PlanSelect";
 import { TYPE_TINTS } from "../../components/ItineraryItemView";
 import { CloseButton, Sheet } from "../../components/Sheet";
 import { FormError } from "../../components/ui";
@@ -38,6 +39,9 @@ export function MemoryViewer({
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(start);
   const [editing, setEditing] = useState<Memory | null>(null);
+  // Where to open. Kept from the first render, as the list reorders when something changes day.
+  const [first] = useState(start);
+  const moved = useRef<{ id: string; day: string } | null>(null);
   const m = memories[Math.min(index, memories.length - 1)];
 
   const go = useCallback((i: number) => {
@@ -49,13 +53,22 @@ export function MemoryViewer({
 
   useEffect(() => {
     const el = track.current;
-    if (el) el.scrollLeft = start * el.clientWidth;
+    if (el) el.scrollLeft = first * el.clientWidth;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = prev;
     };
-  }, [start]);
+  }, [first]);
+
+  // Stay on a memory that has just moved to another day, if it's still in this list.
+  useEffect(() => {
+    const to = moved.current;
+    const i = to ? memories.findIndex((x) => x.id === to.id && x.day === to.day) : -1;
+    if (i < 0 || !track.current) return;
+    moved.current = null;
+    track.current.scrollLeft = i * track.current.clientWidth;
+  }, [memories]);
 
   useEffect(() => {
     if (!memories.length) onClose();
@@ -159,7 +172,7 @@ export function MemoryViewer({
         {chevron("m9 18 6-6-6-6")}
       </button>
 
-      {editing && <EditMemory trip={trip} memory={editing} planById={planById} onClose={() => setEditing(null)} />}
+      {editing && <EditMemory trip={trip} memory={editing} planById={planById} onMove={(day) => (moved.current = { id: editing.id, day })} onClose={() => setEditing(null)} />}
     </div>
   );
 }
@@ -199,14 +212,32 @@ function Slide({ m, index, active }: { m: Memory; index: number; active: boolean
   );
 }
 
-function EditMemory({ trip, memory: m, planById, onClose }: { trip: TripDetail; memory: Memory; planById: Map<string, ItineraryItem>; onClose: () => void }) {
+function EditMemory({
+  trip,
+  memory: m,
+  planById,
+  onMove,
+  onClose,
+}: {
+  trip: TripDetail;
+  memory: Memory;
+  planById: Map<string, ItineraryItem>;
+  onMove: (day: string) => void;
+  onClose: () => void;
+}) {
   const qc = useQueryClient();
   const [text, setText] = useState(m.text ?? "");
-  const [itemId, setItemId] = useState(m.itemId ?? "");
+  const [day, setDay] = useState(m.day);
+  const [itemId, setItemId] = useState(m.itemId);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const plans = [...planById.values()].filter((p) => p.day === m.day || (p.endDay && p.day < m.day && p.endDay >= m.day));
+  const pickDay = (d: string) => {
+    if (!d) return;
+    const plan = itemId ? planById.get(itemId) : undefined;
+    setDay(d);
+    if (plan && !planOnDay(plan, d)) setItemId(null);
+  };
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
@@ -226,11 +257,14 @@ function EditMemory({ trip, memory: m, planById, onClose }: { trip: TripDetail; 
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
-            run(() => api.updateMemory(trip.id, m.id, { text: text || null, itemId: itemId || null }));
+            run(async () => {
+              await api.updateMemory(trip.id, m.id, { text: text || null, day, itemId });
+              if (day !== m.day) onMove(day);
+            });
           }}
         >
           <div className="flex items-center gap-3">
-            <h2 className="flex-1 text-xl font-extrabold">{m.kind === "note" ? "Edit note" : "Edit caption"}</h2>
+            <h2 className="flex-1 text-xl font-extrabold">{m.kind === "note" ? "Edit note" : m.kind === "video" ? "Edit video" : "Edit photo"}</h2>
             <CloseButton onClick={onClose} />
           </div>
           <textarea
@@ -242,15 +276,12 @@ function EditMemory({ trip, memory: m, planById, onClose }: { trip: TripDetail; 
             className="field resize-none"
           />
           <label className="block">
+            <span className="label mb-1.5 block">Day</span>
+            <input type="date" required value={day} onChange={(e) => pickDay(e.target.value)} className="field font-mono" />
+          </label>
+          <label className="block">
             <span className="label mb-1.5 block">Attached to</span>
-            <select value={itemId} onChange={(e) => setItemId(e.target.value)} className="field">
-              <option value="">Just the day</option>
-              {plans.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title}
-                </option>
-              ))}
-            </select>
+            <PlanSelect plans={[...planById.values()]} day={day} value={itemId} onChange={setItemId} />
           </label>
           <FormError error={error} />
           <div className="flex gap-2">
